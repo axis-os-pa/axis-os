@@ -1,4 +1,12 @@
-import type { DeliveryType, OrderStatus, OrderStatusGroup, PaymentMethod, SelectOption } from "./types";
+import type {
+  DeliveryType,
+  DesignType,
+  OrderStatus,
+  OrderStatusGroup,
+  OrderType,
+  PaymentMethod,
+  SelectOption
+} from "./types";
 
 export const ORDER_STATUS_GROUPS = [
   {
@@ -43,6 +51,17 @@ export const PAYMENT_METHODS = [
   { value: "stripe", label: "Stripe" },
   { value: "contra_entrega", label: "Contra entrega" }
 ] as const satisfies SelectOption<PaymentMethod>[];
+
+export const ORDER_TYPES = [
+  { value: "nuevo_diseño", label: "Nuevo diseño" },
+  { value: "usar_codigo_existente", label: "Usar codigo existente" },
+  { value: "variante_de_codigo", label: "Variante de codigo" }
+] as const satisfies SelectOption<OrderType>[];
+
+export const DESIGN_TYPES = [
+  { value: "sin_personalizacion", label: "Sin personalizacion" },
+  { value: "personalizado", label: "Personalizado" }
+] as const satisfies SelectOption<DesignType>[];
 
 export const DELIVERY_TYPES = [
   { value: "estandar", label: "Estandar" },

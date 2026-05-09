@@ -145,8 +145,14 @@ textarea {
   border-radius: 8px;
   display: grid;
   gap: 16px;
-  max-width: 720px;
+  max-width: 900px;
   padding: 22px;
+}
+
+.form-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
 }
 
 .field {
@@ -184,6 +190,97 @@ textarea {
   color: var(--muted);
   line-height: 1.5;
   padding: 8px 0 8px 12px;
+}
+
+.listing {
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: 16px;
+  padding-top: 18px;
+}
+
+.listing-header {
+  align-items: flex-start;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+}
+
+.listing-header h2 {
+  margin: 0 0 6px;
+}
+
+.dropzone,
+.upload-placeholder {
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  display: grid;
+  gap: 6px;
+  padding: 16px;
+}
+
+.dropzone strong,
+.upload-placeholder strong {
+  color: var(--foreground);
+}
+
+.upload-placeholder input {
+  max-width: 340px;
+}
+
+.table-wrap {
+  display: grid;
+  gap: 12px;
+  overflow-x: auto;
+}
+
+.editable-table {
+  border-collapse: collapse;
+  min-width: 560px;
+  width: 100%;
+}
+
+.editable-table th,
+.editable-table td {
+  border: 1px solid var(--border);
+  padding: 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.editable-table th {
+  background: #f0f0ea;
+  font-size: 14px;
+}
+
+.editable-table input {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  min-height: 36px;
+  padding: 8px;
+  width: 100%;
+}
+
+.button.secondary {
+  background: #e8ece8;
+  color: var(--foreground);
+  width: fit-content;
+}
+
+.button.secondary:hover {
+  background: #dce4df;
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.error-text {
+  color: #a13d2d;
+  font-weight: 700;
+  margin: 0;
 }
 
 @media (max-width: 720px) {

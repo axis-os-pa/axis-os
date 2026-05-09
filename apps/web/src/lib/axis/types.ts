@@ -33,6 +33,26 @@ export type PaymentMethod =
 
 export type DeliveryType = "estandar" | "fragil" | "contra_entrega";
 
+export type OrderType = "nuevo_diseño" | "usar_codigo_existente" | "variante_de_codigo";
+
+export type DesignType = "sin_personalizacion" | "personalizado";
+
+export type ListingType = "bulk_sizes" | "personalized";
+
+export type BulkSizeRow = {
+  id: string;
+  qty: string;
+  size: string;
+};
+
+export type PersonalizedRow = {
+  customFields: Record<string, string>;
+  id: string;
+  nickname: string;
+  number: string;
+  size: string;
+};
+
 export type SelectOption<TValue extends string> = {
   label: string;
   value: TValue;

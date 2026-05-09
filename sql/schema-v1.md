@@ -2,8 +2,6 @@ customers
 
 design\_codes
 
-design\_variants
-
 orders
 
 order\_items
@@ -17,4 +15,8 @@ shipments
 conversations
 
 event\_bus
+
+audit\_log
+
+integration\_map
 
