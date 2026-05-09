@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { createEvent } from "@/lib/axis";
+import { triggerAxisOrderCreatedWebhook } from "@/lib/integrations/n8n";
 import type {
   CreateOrderItemInput,
   CreateOrderPayload,
@@ -323,7 +324,21 @@ export async function POST(request: Request) {
       };
     });
 
-    return NextResponse.json({ data: result, ok: true, orderId: result.orderId }, { status: 201 });
+    const n8nWebhook = await triggerAxisOrderCreatedWebhook({
+      customerId: result.customerId,
+      eventId: result.eventId,
+      eventType: "order.created",
+      occurredAt: new Date().toISOString(),
+      orderId: result.orderId,
+      paymentId: result.paymentId,
+      source: "axis-web"
+    });
+
+    if (!n8nWebhook.delivered) {
+      console.warn("axis-order-created webhook delivery failed", n8nWebhook);
+    }
+
+    return NextResponse.json({ data: { ...result, n8nWebhook }, ok: true, orderId: result.orderId }, { status: 201 });
   } catch (error) {
     console.error("orders/create failed", error);
     return NextResponse.json({ error: "No se pudo crear la orden.", ok: false }, { status: 500 });
