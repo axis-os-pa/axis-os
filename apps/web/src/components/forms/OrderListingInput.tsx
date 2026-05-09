@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { BulkSizeRow, ListingType, PersonalizedRow } from "@/lib/axis";
 
 type OrderListingInputProps = {
   listingType: ListingType;
+  onRowsChange?: (rows: { bulkRows: BulkSizeRow[]; personalizedRows: PersonalizedRow[] }) => void;
 };
 
 const defaultBulkRows: BulkSizeRow[] = [
@@ -30,12 +31,16 @@ function makeId(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export function OrderListingInput({ listingType }: OrderListingInputProps) {
+export function OrderListingInput({ listingType, onRowsChange }: OrderListingInputProps) {
   const [bulkRows, setBulkRows] = useState<BulkSizeRow[]>(defaultBulkRows);
   const [personalizedRows, setPersonalizedRows] = useState<PersonalizedRow[]>(defaultPersonalizedRows);
   const [customFields, setCustomFields] = useState<string[]>([]);
   const [pasteValue, setPasteValue] = useState("");
   const [dropMessage, setDropMessage] = useState("Arrastra aqui un CSV o Excel. CSV se puede leer localmente; Excel queda como placeholder visual.");
+
+  useEffect(() => {
+    onRowsChange?.({ bulkRows, personalizedRows });
+  }, [bulkRows, onRowsChange, personalizedRows]);
 
   const sizeErrors = useMemo(() => {
     if (listingType === "bulk_sizes") {

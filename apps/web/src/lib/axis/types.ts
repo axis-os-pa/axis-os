@@ -53,6 +53,41 @@ export type PersonalizedRow = {
   size: string;
 };
 
+export type CreateOrderItemInput =
+  | {
+      listingType: "bulk_sizes";
+      qty?: number;
+      size: string;
+    }
+  | {
+      customFields?: Record<string, string>;
+      listingType: "personalized";
+      nickname?: string;
+      number?: string;
+      size: string;
+    };
+
+export type CreateOrderPayload = {
+  amountPaid?: number;
+  attachments?: Array<Record<string, unknown>>;
+  contactName: string;
+  customerName: string;
+  customerNotes?: string;
+  deliveryAddress?: string;
+  deliveryType: DeliveryType;
+  designCode?: string;
+  designDepositPaid: boolean;
+  designType: DesignType;
+  desiredDeliveryDate?: string;
+  email?: string;
+  internalNotes?: string;
+  items: CreateOrderItemInput[];
+  listingType: ListingType;
+  orderType: OrderType;
+  paymentMethod?: PaymentMethod;
+  phone: string;
+};
+
 export type SelectOption<TValue extends string> = {
   label: string;
   value: TValue;
