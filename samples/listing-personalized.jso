@@ -1,0 +1,30 @@
+{
+  "listing_type": "personalized",
+  "custom_fields_schema": [
+    "blood_type",
+    "department",
+    "role"
+  ],
+  "items": [
+    {
+      "nickname": "PITTY",
+      "number": "10",
+      "size": "M",
+      "custom_fields": {
+        "blood_type": "O+",
+        "department": "Ventas",
+        "role": "Capitán"
+      }
+    },
+    {
+      "nickname": "",
+      "number": "",
+      "size": "L",
+      "custom_fields": {
+        "blood_type": "",
+        "department": "",
+        "role": ""
+      }
+    }
+  ]
+}
