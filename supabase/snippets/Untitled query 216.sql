@@ -1,3 +1,1 @@
-select * from customers
-order by created_at desc
-limit 10;
+select * from orders order by created_at desc limit 10;

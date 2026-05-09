@@ -21,6 +21,11 @@ const entryPoints = [
     href: "/estado-pedido",
     title: "Estado de pedido",
     copy: "Consulta placeholder para revisar el estado operativo del pedido."
+  },
+  {
+    href: "/admin/orders",
+    title: "Ordenes recientes",
+    copy: "Vista interna simple para revisar ordenes recientes desde Postgres."
   }
 ];
 
