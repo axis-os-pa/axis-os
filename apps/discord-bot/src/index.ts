@@ -1,0 +1,43 @@
+import { Client, Events, GatewayIntentBits } from "discord.js";
+import { handleCrearCotizacionCommand, handleCrearCotizacionInteraction } from "./commands/crear_cotizacion.js";
+import { loadConfig } from "./config.js";
+
+const config = loadConfig();
+
+const client = new Client({
+  intents: [GatewayIntentBits.Guilds]
+});
+
+client.once(Events.ClientReady, (readyClient) => {
+  console.log(`AXIS Discord bot listo como ${readyClient.user.tag}`);
+});
+
+client.on(Events.InteractionCreate, async (interaction) => {
+  try {
+    if (interaction.isChatInputCommand()) {
+      if (interaction.commandName === "crear_cotizacion") {
+        await handleCrearCotizacionCommand(interaction, config);
+        return;
+      }
+
+      await interaction.reply({
+        content: "Comando AXIS no soportado por este MVP.",
+        ephemeral: true
+      });
+      return;
+    }
+
+    await handleCrearCotizacionInteraction(interaction, config);
+  } catch (error) {
+    console.error("Error manejando interaccion Discord.", error);
+
+    if (interaction.isRepliable() && !interaction.replied && !interaction.deferred) {
+      await interaction.reply({
+        content: "Ocurrio un error interno en el bot. Revisa logs.",
+        ephemeral: true
+      });
+    }
+  }
+});
+
+await client.login(config.discordToken);

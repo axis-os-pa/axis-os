@@ -1,0 +1,118 @@
+[
+  {
+    "id": "ldwuyn7tIYkwtDas",
+    "name": "AXIS - Discord - Create Quotation",
+    "active": true,
+    "nodes": [
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "discord/create-quotation",
+          "responseMode": "responseNode",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.1,
+        "position": [
+          0,
+          0
+        ],
+        "id": "3472c27b-766b-48e4-a0bf-c91200b25376",
+        "name": "Webhook",
+        "webhookId": "eaeb70dc-a13a-450a-aaf5-ba5b2e4ea34b"
+      },
+      {
+        "parameters": {
+          "jsCode": "const payload = $json.body ?? $json;\nconst payloadJson = JSON.stringify(payload);\nreturn [{ json: { payload, payload_base64: Buffer.from(payloadJson, 'utf8').toString('base64') } }];"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          240,
+          0
+        ],
+        "id": "e289af93-aefa-44a1-b575-09cb4d46d0aa",
+        "name": "Prepare payload"
+      },
+      {
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "WITH input AS (\n  SELECT convert_from(decode('{{ $json.payload_base64 }}', 'base64'), 'UTF8')::jsonb AS payload\n),\ncustomer_match AS (\n  SELECT c.*\n  FROM customers c\n  JOIN input i ON c.phone = i.payload #>> '{customer,phone}'\n  LIMIT 1\n),\nitems_raw AS (\n  SELECT item\n  FROM input i\n  CROSS JOIN LATERAL jsonb_array_elements(coalesce(i.payload #> '{quotation,items}', '[]'::jsonb)) AS item\n),\nitem_stats AS (\n  SELECT\n    count(*) AS item_count,\n    count(*) FILTER (\n      WHERE item ? 'name'\n        AND nullif(item->>'name', '') IS NOT NULL\n        AND (item->>'type') IN ('product', 'service')\n        AND (item->>'price_tier') IN ('D', 'C', 'B', 'A', 'S', 'SS')\n        AND CASE\n          WHEN (item->>'quantity') ~ '^[0-9]+$' THEN (item->>'quantity')::integer > 0\n          ELSE false\n        END\n    ) AS valid_item_count\n  FROM items_raw\n),\nvalidation AS (\n  SELECT\n    exists(select 1 from customer_match) AS has_customer,\n    (select item_count from item_stats) > 0 AS has_items,\n    (select item_count from item_stats) = (select valid_item_count from item_stats) AS all_items_valid\n),\nnext_number AS (\n  SELECT 'Q-' || lpad((count(*) + 1)::text, 6, '0') AS quotation_number\n  FROM quotations\n),\ncreated_quotation AS (\n  INSERT INTO quotations (quotation_number, customer_id, status, source, created_by, notes)\n  SELECT\n    n.quotation_number,\n    c.id,\n    'draft',\n    'discord',\n    coalesce(i.payload #>> '{discord,username}', i.payload #>> '{discord,user_id}'),\n    nullif(i.payload #>> '{quotation,notes}', '')\n  FROM input i\n  CROSS JOIN customer_match c\n  CROSS JOIN next_number n\n  CROSS JOIN validation v\n  WHERE v.has_customer AND v.has_items AND v.all_items_valid\n  RETURNING id, quotation_number, customer_id\n),\ncreated_items AS (\n  INSERT INTO quotation_items (quotation_id, product_id, name, type, quantity, price_tier, notes)\n  SELECT\n    q.id,\n    nullif(r.item->>'product_id', ''),\n    r.item->>'name',\n    r.item->>'type',\n    (r.item->>'quantity')::integer,\n    r.item->>'price_tier',\n    nullif(r.item->>'notes', '')\n  FROM created_quotation q\n  CROSS JOIN items_raw r\n  RETURNING id\n),\ncreated_event AS (\n  INSERT INTO event_bus (event_type, entity_type, entity_id, source, payload, status)\n  SELECT\n    'quotation.created',\n    'quotation',\n    q.id,\n    'discord',\n    i.payload || jsonb_build_object(\n      'quotation_id', q.id,\n      'quotation_number', q.quotation_number,\n      'customer_id', q.customer_id,\n      'item_count', (select count(*) from created_items)\n    ),\n    'pending'\n  FROM input i\n  CROSS JOIN created_quotation q\n  RETURNING id\n)\nSELECT\n  CASE\n    WHEN NOT v.has_customer THEN false\n    WHEN NOT v.has_items THEN false\n    WHEN NOT v.all_items_valid THEN false\n    ELSE true\n  END AS ok,\n  CASE\n    WHEN NOT v.has_customer THEN 'CUSTOMER_NOT_FOUND'\n    WHEN NOT v.has_items THEN 'VALIDATION_ERROR'\n    WHEN NOT v.all_items_valid THEN 'VALIDATION_ERROR'\n    ELSE null\n  END AS error,\n  CASE\n    WHEN NOT v.has_customer THEN 'Cliente no encontrado. Usa /crear_contacto primero.'\n    WHEN NOT v.has_items THEN 'La cotizacion debe tener al menos un item.'\n    WHEN NOT v.all_items_valid THEN 'Uno o mas items tienen datos invalidos.'\n    ELSE 'Cotizacion creada correctamente'\n  END AS message,\n  q.id::text AS quotation_id,\n  q.quotation_number\nFROM validation v\nLEFT JOIN created_quotation q ON true;",
+          "options": {
+            "queryBatching": "single"
+          }
+        },
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 2.6,
+        "position": [
+          520,
+          0
+        ],
+        "id": "02db9b92-84f3-4ead-837a-e2c3f3915bb9",
+        "name": "Create quotation in SOT",
+        "credentials": {
+          "postgres": {
+            "id": "AXISLOCALPG01",
+            "name": "AXIS Local Postgres"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "={{ JSON.stringify($json) }}",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5,
+        "position": [
+          800,
+          0
+        ],
+        "id": "83ab8ab4-3399-4631-9a53-13299167d78f",
+        "name": "Respond to Webhook"
+      }
+    ],
+    "connections": {
+      "Webhook": {
+        "main": [
+          [
+            {
+              "node": "Prepare payload",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Prepare payload": {
+        "main": [
+          [
+            {
+              "node": "Create quotation in SOT",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Create quotation in SOT": {
+        "main": [
+          [
+            {
+              "node": "Respond to Webhook",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "binaryMode": "separate"
+    },
+    "pinData": {},
+    "tags": []
+  }
+]

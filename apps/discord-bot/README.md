@@ -1,0 +1,136 @@
+# AXIS Discord Bot MVP
+
+Bot Discord para AXIS OS. El MVP implementa el wizard interactivo de `/crear_cotizacion`.
+
+## Regla SOT-first
+
+```text
+Discord -> n8n -> Supabase/Postgres SOT -> Odoo -> Alegra si aplica
+```
+
+- El bot no escribe directo en Supabase.
+- El bot no llama directo a Odoo, Alegra, ClickUp ni Chatwoot.
+- El bot solo llama webhooks de n8n.
+- n8n valida y escribe primero en el SOT.
+
+## Comando implementado
+
+```text
+/crear_cotizacion contacto:"6123-4567"
+```
+
+Flujo:
+
+1. Busca contacto en n8n.
+2. Muestra datos del cliente en mensaje ephemeral.
+3. Permite agregar productos o servicios desde catalogo mock.
+4. Pide cantidad y observaciones en modal.
+5. Pide tier `D`, `C`, `B`, `A`, `S` o `SS`.
+6. Permite agregar varios items.
+7. Permite eliminar items.
+8. Muestra resumen.
+9. Confirma y envia payload final a n8n.
+
+## Catalogo mock MVP
+
+- Jersey sublimado
+- Short deportivo
+- Polo sublimado
+- Hoodie
+- Servicio de diseno
+- Envio
+
+Nota: para MVP, productos y servicios viven en un mismo selector. Luego puede separarse en botones distintos si el catalogo real lo requiere.
+
+## Variables de entorno
+
+Usa `.env`; no hardcodees tokens.
+
+```env
+DISCORD_TOKEN=
+DISCORD_CLIENT_ID=
+DISCORD_GUILD_ID=
+
+DISCORD_TEST_CHANNEL_ID=
+DISCORD_QUOTATIONS_CHANNEL_ID=
+DISCORD_LOGS_CHANNEL_ID=
+
+N8N_QUOTATION_CONTACT_LOOKUP_WEBHOOK_URL=http://127.0.0.1:5678/webhook/discord/quotation-contact-lookup
+N8N_CREATE_QUOTATION_WEBHOOK_URL=http://127.0.0.1:5678/webhook/discord/create-quotation
+N8N_WEBHOOK_TIMEOUT_MS=5000
+DEBUG_N8N_RESPONSES=false
+```
+
+Si `DISCORD_TEST_CHANNEL_ID` y `DISCORD_QUOTATIONS_CHANNEL_ID` estan vacios, el bot permite el wizard en cualquier canal para desarrollo local.
+
+## Uso local
+
+```powershell
+pnpm.cmd install
+Copy-Item .env.example .env
+pnpm.cmd run deploy
+pnpm.cmd run dev
+```
+
+## Prueba real del MVP
+
+Prerrequisitos:
+
+- Bot creado en Discord Developer Portal.
+- `DISCORD_TOKEN`, `DISCORD_CLIENT_ID` y `DISCORD_GUILD_ID` configurados en `.env`.
+- Guild commands desplegados con `pnpm.cmd run deploy`.
+- n8n corriendo con estos webhooks activos:
+  - `N8N_QUOTATION_CONTACT_LOOKUP_WEBHOOK_URL`
+  - `N8N_CREATE_QUOTATION_WEBHOOK_URL`
+- Canal de prueba `#axis-bot-test` configurado en `DISCORD_TEST_CHANNEL_ID`, o canales vacios para permitir pruebas en cualquier canal local.
+
+Flujo probado:
+
+1. Ejecutar en Discord:
+
+```text
+/crear_cotizacion contacto:6123-4567
+```
+
+2. n8n contact lookup responde:
+
+```json
+{
+  "exists": true,
+  "customer": {
+    "id": "cus_mock_001",
+    "name": "Juan Perez",
+    "phone": "6123-4567",
+    "email": "juan@email.com"
+  }
+}
+```
+
+3. El bot muestra el contacto en mensaje ephemeral.
+4. Seleccionar `Agregar producto`.
+5. Elegir un producto mock, por ejemplo `Jersey sublimado`.
+6. Escribir cantidad en el modal.
+7. Seleccionar tier `D`, `C`, `B`, `A`, `S` o `SS`.
+8. Ver resumen y confirmar.
+9. El bot llama `N8N_CREATE_QUOTATION_WEBHOOK_URL`.
+10. Resultado actual mock esperado:
+
+```text
+Cotizacion creada: Q-MOCK-0001
+```
+
+## Sesiones
+
+Las sesiones del wizard viven en memoria por 30 minutos. En produccion deben moverse a Redis o Postgres.
+
+## Logs
+
+Si `DISCORD_LOGS_CHANNEL_ID` esta configurado, errores tecnicos resumidos se envian a ese canal.
+
+Para imprimir respuestas recibidas desde n8n durante pruebas locales:
+
+```env
+DEBUG_N8N_RESPONSES=true
+```
+
+Por defecto debe quedar en `false`.

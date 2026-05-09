@@ -24,6 +24,8 @@ const paymentMethods = [
   "transferencia_bancaria",
   "efectivo",
   "tarjeta",
+  "pos",
+  "cheque",
   "stripe",
   "contra_entrega"
 ] as const satisfies readonly PaymentMethod[];

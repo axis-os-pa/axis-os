@@ -1,0 +1,258 @@
+# Create Quotation SOT Plan
+
+Plan para convertir el webhook `N8N_CREATE_QUOTATION_WEBHOOK_URL` de respuesta mock a insercion real SOT-first.
+
+## Estado actual probado
+
+- Wizard `/crear_cotizacion` probado correctamente desde [[Discord]].
+- Lookup de contacto funcionando via `POST /webhook/discord/quotation-contact-lookup`.
+- El bot interpreta la respuesta directa de lookup con `exists = true` y `customer`.
+- Create quotation mock funcionando via `POST /webhook/discord/create-quotation`.
+- El webhook create-quotation recibe el payload final del wizard y hoy puede responder `Q-MOCK-0001`.
+- Primera migracion SQL real creada en `sql/001_initial_quotations.sql`.
+- Workflow n8n create-quotation conectado a Postgres local y exportado en `workflows/n8n/05_axis_create_quotation_sot.json`.
+- Prueba directa del webhook creo `Q-000001` en `quotations`, inserto item en `quotation_items` y registro evento `quotation.created`.
+
+## Payload real recibido por n8n
+
+El bot envia este contrato al confirmar el wizard:
+
+```json
+{
+  "source": "discord",
+  "command": "crear_cotizacion",
+  "discord": {
+    "user_id": "1234567890",
+    "username": "axis_user",
+    "guild_id": "1234567890",
+    "channel_id": "1234567890"
+  },
+  "customer": {
+    "phone": "6123-4567"
+  },
+  "quotation": {
+    "items": [
+      {
+        "type": "product",
+        "product_id": "jersey-sublimado",
+        "name": "Jersey sublimado",
+        "quantity": 24,
+        "price_tier": "B",
+        "notes": ""
+      },
+      {
+        "type": "service",
+        "product_id": "servicio-diseno",
+        "name": "Servicio de diseno",
+        "quantity": 1,
+        "price_tier": "D",
+        "notes": "Ajuste de arte base"
+      }
+    ],
+    "notes": ""
+  }
+}
+```
+
+Notas:
+
+- `discord.guild_id` puede ser `null` si Discord no lo envia, aunque para guild commands debe existir.
+- `product_id` es mock local por ahora. Catalogo real: Pendiente por definir.
+- `price_tier` permitido: `D`, `C`, `B`, `A`, `S`, `SS`.
+- El bot no envia precios todavia. Los precios deben resolverse en [[n8n]] o [[SOT]] segun catalogo final. Pendiente por definir.
+
+## Flujo SOT-first esperado
+
+1. [[n8n]] recibe el payload final.
+2. Valida `source = discord` y `command = crear_cotizacion`.
+3. Valida canal permitido:
+   - Pruebas: `#axis-bot-test`.
+   - Produccion: `#cotizaciones`.
+4. Busca `customers` por `phone`.
+5. Si no existe customer, responde error `CONTACT_NOT_FOUND`.
+6. Valida que `quotation.items` tenga al menos un item.
+7. Valida cada item:
+   - `type` en `product` o `service`.
+   - `product_id` presente.
+   - `name` presente.
+   - `quantity` entero mayor que cero.
+   - `price_tier` en `D`, `C`, `B`, `A`, `S`, `SS`.
+8. Crea `quotations`.
+9. Crea `quotation_items`.
+10. Registra `event_bus` con `quotation.created`.
+11. Registra `integrations_map` si se crea ID externo en otra plataforma.
+12. Devuelve `quotation_id` real y `quotation_number` real al bot.
+
+## Workflow n8n implementado
+
+Archivo exportado:
+
+- `workflows/n8n/05_axis_create_quotation_sot.json`
+
+Endpoint:
+
+```text
+POST /webhook/discord/create-quotation
+```
+
+Credencial local requerida en n8n:
+
+- Nombre: `AXIS Local Postgres`
+- Tipo: `Postgres`
+- Host desde el contenedor n8n: `axis-postgres`
+- Database: `axis_os`
+- User: `axis`
+- SSL: disabled
+
+Nota: `axis-postgres` funciona porque el compose local de Postgres se conecta a la red Docker externa `axis-os_default`, la misma red del contenedor `axis-n8n`.
+
+## Inserciones sugeridas
+
+### customers
+
+Accion:
+
+- Buscar por `phone`.
+- No crear automaticamente si no existe en este endpoint MVP.
+- La creacion de contacto debe venir de `/crear_contacto`, `Chatwoot convert-to-lead` u otro flujo validado.
+
+Campos usados:
+
+- `id`
+- `name`
+- `phone`
+- `email`
+
+### quotations
+
+Accion:
+
+- Crear una cotizacion en estado inicial.
+
+Campos sugeridos:
+
+- `id`
+- `quotation_number`
+- `customer_id`
+- `source = discord`
+- `status = draft`
+- `notes`
+- `created_by`
+- `total_amount`
+- `created_at`
+- `updated_at`
+
+### quotation_items
+
+Accion:
+
+- Insertar un registro por cada item confirmado en el wizard.
+
+Campos sugeridos:
+
+- `id`
+- `quotation_id`
+- `type`
+- `product_id`
+- `name`
+- `quantity`
+- `price_tier`
+- `notes`
+- `created_at`
+
+Notas:
+
+- La primera migracion real no guarda `unit_price` ni `line_total` todavia.
+- Los precios deben resolverse en una iteracion posterior cuando el catalogo final este definido.
+
+### event_bus
+
+Accion:
+
+- Registrar evento `quotation.created`.
+
+Payload sugerido:
+
+```json
+{
+  "quotation_id": "uuid",
+  "quotation_number": "Q-000123",
+  "customer_id": "uuid",
+  "source": "discord",
+  "discord": {
+    "user_id": "1234567890",
+    "username": "axis_user",
+    "guild_id": "1234567890",
+    "channel_id": "1234567890"
+  },
+  "item_count": 2
+}
+```
+
+### integrations_map
+
+Accion:
+
+- No es obligatorio en el primer paso si solo se crea SOT.
+- Registrar cuando [[n8n]] cree cotizacion externa en [[Odoo]] o [[Alegra]].
+
+Ejemplos:
+
+- `axis_entity_type = quotation`
+- `axis_entity_id = quotations.id`
+- `platform = odoo`
+- `external_id = odoo.sale.order id`
+- `sync_status = synced`
+
+## Respuesta real esperada al bot
+
+```json
+{
+  "ok": true,
+  "quotation_id": "uuid",
+  "quotation_number": "Q-000123",
+  "message": "Cotizacion creada correctamente: Q-000123"
+}
+```
+
+Si falla validacion:
+
+```json
+{
+  "ok": false,
+  "code": "VALIDATION_ERROR",
+  "message": "No se pudo crear la cotizacion. Revisa logs de n8n."
+}
+```
+
+## Idempotencia
+
+Para evitar duplicados si Discord o [[n8n]] reintenta, usar una [[idempotency-keys]] derivada de:
+
+```text
+discord:create_quotation:<guild_id>:<channel_id>:<user_id>:<customer_phone>:<payload_hash>
+```
+
+Regla:
+
+- Si la key ya existe, devolver la respuesta anterior.
+- No insertar otra cotizacion ni duplicar `event_bus`.
+
+## Pendiente por definir
+
+- Formato final de `quotation_number`.
+- Catalogo real de productos/servicios.
+- Resolucion final de precios por price tier.
+- Si `quotation_items` debe agregar `unit_price`, `line_total` o `metadata` en una migracion posterior.
+- Si Alegra debe recibir cotizacion desde este flujo MVP o en una fase posterior.
+- Permisos por rol de Discord.
+- Persistencia de sesiones del wizard en Redis o Postgres.
+
+## Relacionado
+
+- [[Discord-Commands-Spec]]
+- [[n8n-Endpoints]]
+- [[SOT-Schema-Draft]]
+- [[event-bus]]
+- [[integrations-map]]
+- [[idempotency-keys]]

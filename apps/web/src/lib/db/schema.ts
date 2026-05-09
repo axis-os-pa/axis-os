@@ -1,4 +1,5 @@
 import { relations, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import {
   boolean,
   check,
@@ -17,11 +18,31 @@ import {
 } from "drizzle-orm/pg-core";
 
 export const axisEventTypeEnum = pgEnum("axis_event_type", [
+  "lead.created",
   "chatwoot.message.received",
   "customer.created",
+  "quotation.created",
+  "quotation.sent",
+  "quotation.approved",
   "order.created",
   "payment.received",
+  "invoice.created",
+  "invoice.updated",
+  "invoice.cancelled",
   "design.approved",
+  "design.assigned",
+  "order.production_ready",
+  "order.in_production",
+  "order.printed",
+  "order.sewing",
+  "order.quality_check",
+  "order.ready_for_delivery",
+  "order.cancelled",
+  "order.on_hold",
+  "credit_note.created",
+  "delivery.scheduled",
+  "delivery.sent",
+  "delivery.delivered",
   "production.started",
   "shipment.created",
   "shipment.delivered",
@@ -33,7 +54,10 @@ export const integrationProviderEnum = pgEnum("integration_provider", [
   "supabase",
   "chatwoot",
   "clickup",
-  "odoo"
+  "odoo",
+  "alegra",
+  "discord",
+  "paperclip"
 ]);
 
 export const conversationStatusEnum = pgEnum("conversation_status", ["open", "pending", "resolved", "closed"]);
@@ -53,6 +77,8 @@ export const paymentMethodEnum = pgEnum("payment_method", [
   "transferencia_bancaria",
   "efectivo",
   "tarjeta",
+  "pos",
+  "cheque",
   "stripe",
   "contra_entrega"
 ]);
@@ -100,10 +126,16 @@ export const customers = pgTable(
     phone: text("phone").notNull(),
     email: text("email"),
     notes: text("notes"),
+    odooPartnerId: text("odoo_partner_id"),
+    alegraContactId: text("alegra_contact_id"),
+    chatwootContactId: text("chatwoot_contact_id"),
     ...timestamps
   },
   (table) => [
     index("customers_customer_name_idx").on(table.customerName),
+    index("customers_odoo_partner_id_idx").on(table.odooPartnerId),
+    index("customers_alegra_contact_id_idx").on(table.alegraContactId),
+    index("customers_chatwoot_contact_id_idx").on(table.chatwootContactId),
     check("customers_customer_name_not_blank", sql`length(trim(${table.customerName})) > 0`),
     check("customers_contact_name_not_blank", sql`length(trim(${table.contactName})) > 0`),
     check("customers_phone_not_blank", sql`length(trim(${table.phone})) > 0`)
@@ -133,9 +165,11 @@ export const orders = pgTable(
   "orders",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    orderNumber: text("order_number"),
     customerId: uuid("customer_id")
       .notNull()
       .references(() => customers.id, { onDelete: "restrict" }),
+    quotationId: uuid("quotation_id").references((): AnyPgColumn => quotations.id, { onDelete: "set null" }),
     designCodeId: uuid("design_code_id").references(() => designCodes.id, { onDelete: "set null" }),
     orderType: orderTypeEnum("order_type").notNull(),
     designType: designTypeEnum("design_type").notNull(),
@@ -143,17 +177,25 @@ export const orders = pgTable(
     paymentMethod: paymentMethodEnum("payment_method"),
     deliveryType: deliveryTypeEnum("delivery_type").notNull().default("estandar"),
     status: orderStatusEnum("status").notNull().default("lead_nuevo"),
+    paymentStatus: text("payment_status"),
+    listingStatus: text("listing_status"),
+    designStatus: text("design_status"),
+    deliveryStatus: text("delivery_status"),
     designCodeText: text("design_code"),
     designDepositPaid: boolean("design_deposit_paid").default(false).notNull(),
     desiredDeliveryDate: date("desired_delivery_date"),
     deliveryAddress: text("delivery_address"),
     customerNotes: text("customer_notes"),
     internalNotes: text("internal_notes"),
+    odooSaleOrderId: text("odoo_sale_order_id"),
+    clickupTaskId: text("clickup_task_id"),
     attachments: jsonb("attachments").$type<Array<Record<string, unknown>>>().default(sql`'[]'::jsonb`).notNull(),
     ...timestamps
   },
   (table) => [
+    uniqueIndex("orders_order_number_unique").on(table.orderNumber),
     index("orders_customer_id_idx").on(table.customerId),
+    index("orders_quotation_id_idx").on(table.quotationId),
     index("orders_design_code_id_idx").on(table.designCodeId),
     index("orders_status_idx").on(table.status),
     index("orders_created_at_idx").on(table.createdAt),
@@ -188,6 +230,224 @@ export const orderItems = pgTable(
   ]
 );
 
+export const quotations = pgTable(
+  "quotations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "restrict" }),
+    orderId: uuid("order_id").references((): AnyPgColumn => orders.id, { onDelete: "set null" }),
+    status: text("status").notNull().default("draft"),
+    subtotal: numeric("subtotal", { precision: 12, scale: 2 }).default("0").notNull(),
+    taxTotal: numeric("tax_total", { precision: 12, scale: 2 }).default("0").notNull(),
+    total: numeric("total", { precision: 12, scale: 2 }).default("0").notNull(),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    odooQuotationId: text("odoo_quotation_id"),
+    alegraQuoteId: text("alegra_quote_id"),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().default(sql`'{}'::jsonb`).notNull(),
+    ...timestamps
+  },
+  (table) => [
+    index("quotations_customer_id_idx").on(table.customerId),
+    index("quotations_order_id_idx").on(table.orderId),
+    index("quotations_status_idx").on(table.status),
+    check("quotations_status_not_blank", sql`length(trim(${table.status})) > 0`),
+    check("quotations_amounts_non_negative", sql`${table.subtotal} >= 0 and ${table.taxTotal} >= 0 and ${table.total} >= 0`),
+    check("quotations_metadata_object", sql`jsonb_typeof(${table.metadata}) = 'object'`)
+  ]
+);
+
+export const invoices = pgTable(
+  "invoices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "restrict" }),
+    orderId: uuid("order_id").references(() => orders.id, { onDelete: "set null" }),
+    quotationId: uuid("quotation_id").references(() => quotations.id, { onDelete: "set null" }),
+    invoiceNumber: text("invoice_number"),
+    status: text("status").notNull().default("draft"),
+    subtotal: numeric("subtotal", { precision: 12, scale: 2 }).default("0").notNull(),
+    taxTotal: numeric("tax_total", { precision: 12, scale: 2 }).default("0").notNull(),
+    total: numeric("total", { precision: 12, scale: 2 }).default("0").notNull(),
+    balance: numeric("balance", { precision: 12, scale: 2 }).default("0").notNull(),
+    odooInvoiceId: text("odoo_invoice_id"),
+    alegraInvoiceId: text("alegra_invoice_id"),
+    alegraInvoiceNumber: text("alegra_invoice_number"),
+    alegraStatus: text("alegra_status"),
+    alegraPdfUrl: text("alegra_pdf_url"),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().default(sql`'{}'::jsonb`).notNull(),
+    ...timestamps
+  },
+  (table) => [
+    index("invoices_customer_id_idx").on(table.customerId),
+    index("invoices_order_id_idx").on(table.orderId),
+    index("invoices_quotation_id_idx").on(table.quotationId),
+    index("invoices_status_idx").on(table.status),
+    check("invoices_status_not_blank", sql`length(trim(${table.status})) > 0`),
+    check(
+      "invoices_amounts_non_negative",
+      sql`${table.subtotal} >= 0 and ${table.taxTotal} >= 0 and ${table.total} >= 0 and ${table.balance} >= 0`
+    ),
+    check("invoices_metadata_object", sql`jsonb_typeof(${table.metadata}) = 'object'`)
+  ]
+);
+
+export const designs = pgTable(
+  "designs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    designCodeId: uuid("design_code_id").references(() => designCodes.id, { onDelete: "set null" }),
+    orderId: uuid("order_id").references(() => orders.id, { onDelete: "set null" }),
+    name: text("name"),
+    version: integer("version").default(1).notNull(),
+    status: text("status").notNull().default("draft"),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    clickupTaskId: text("clickup_task_id"),
+    assetUrl: text("asset_url"),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().default(sql`'{}'::jsonb`).notNull(),
+    ...timestamps
+  },
+  (table) => [
+    index("designs_design_code_id_idx").on(table.designCodeId),
+    index("designs_order_id_idx").on(table.orderId),
+    index("designs_status_idx").on(table.status),
+    check("designs_version_positive", sql`${table.version} > 0`),
+    check("designs_status_not_blank", sql`length(trim(${table.status})) > 0`),
+    check("designs_metadata_object", sql`jsonb_typeof(${table.metadata}) = 'object'`)
+  ]
+);
+
+export const creditNotes = pgTable(
+  "credit_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .references(() => invoices.id, { onDelete: "restrict" }),
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    reason: text("reason"),
+    status: text("status").notNull().default("draft"),
+    odooCreditNoteId: text("odoo_credit_note_id"),
+    alegraCreditNoteId: text("alegra_credit_note_id"),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().default(sql`'{}'::jsonb`).notNull(),
+    ...timestamps
+  },
+  (table) => [
+    index("credit_notes_invoice_id_idx").on(table.invoiceId),
+    index("credit_notes_status_idx").on(table.status),
+    check("credit_notes_amount_non_negative", sql`${table.amount} >= 0`),
+    check("credit_notes_status_not_blank", sql`length(trim(${table.status})) > 0`),
+    check("credit_notes_metadata_object", sql`jsonb_typeof(${table.metadata}) = 'object'`)
+  ]
+);
+
+export const deliveries = pgTable(
+  "deliveries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    deliveryType: deliveryTypeEnum("delivery_type").notNull().default("estandar"),
+    destination: text("destination"),
+    carrier: text("carrier"),
+    tracking: text("tracking"),
+    contraEntrega: boolean("contra_entrega").default(false).notNull(),
+    fragility: text("fragility"),
+    declaredValue: numeric("declared_value", { precision: 12, scale: 2 }),
+    status: text("status").notNull().default("pending"),
+    clickupDeliveryTaskId: text("clickup_delivery_task_id"),
+    trackingUrl: text("tracking_url"),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().default(sql`'{}'::jsonb`).notNull(),
+    ...timestamps
+  },
+  (table) => [
+    index("deliveries_order_id_idx").on(table.orderId),
+    index("deliveries_status_idx").on(table.status),
+    index("deliveries_tracking_idx").on(table.tracking),
+    check("deliveries_declared_value_non_negative", sql`${table.declaredValue} is null or ${table.declaredValue} >= 0`),
+    check("deliveries_status_not_blank", sql`length(trim(${table.status})) > 0`),
+    check("deliveries_metadata_object", sql`jsonb_typeof(${table.metadata}) = 'object'`)
+  ]
+);
+
+export const tasks = pgTable(
+  "tasks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id").references(() => orders.id, { onDelete: "set null" }),
+    taskType: text("task_type").notNull(),
+    status: text("status").notNull().default("pending"),
+    assignee: text("assignee"),
+    dueDate: date("due_date"),
+    externalTaskId: text("external_task_id"),
+    externalUrl: text("external_url"),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().default(sql`'{}'::jsonb`).notNull(),
+    ...timestamps
+  },
+  (table) => [
+    index("tasks_order_id_idx").on(table.orderId),
+    index("tasks_external_task_id_idx").on(table.externalTaskId),
+    index("tasks_status_idx").on(table.status),
+    check("tasks_task_type_not_blank", sql`length(trim(${table.taskType})) > 0`),
+    check("tasks_status_not_blank", sql`length(trim(${table.status})) > 0`),
+    check("tasks_metadata_object", sql`jsonb_typeof(${table.metadata}) = 'object'`)
+  ]
+);
+
+export const idempotencyKeys = pgTable(
+  "idempotency_keys",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    key: text("key").notNull(),
+    source: text("source").notNull(),
+    operation: text("operation").notNull(),
+    entityType: text("entity_type"),
+    entityId: uuid("entity_id"),
+    responsePayload: jsonb("response_payload").$type<Record<string, unknown>>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull()
+  },
+  (table) => [
+    uniqueIndex("idempotency_keys_key_unique").on(table.key),
+    index("idempotency_keys_entity_idx").on(table.entityType, table.entityId),
+    check("idempotency_keys_key_not_blank", sql`length(trim(${table.key})) > 0`),
+    check("idempotency_keys_source_not_blank", sql`length(trim(${table.source})) > 0`),
+    check("idempotency_keys_operation_not_blank", sql`length(trim(${table.operation})) > 0`),
+    check(
+      "idempotency_keys_response_payload_object",
+      sql`${table.responsePayload} is null or jsonb_typeof(${table.responsePayload}) = 'object'`
+    )
+  ]
+);
+
+export const entityVersions = pgTable(
+  "entity_versions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    entityType: text("entity_type").notNull(),
+    entityId: uuid("entity_id").notNull(),
+    version: integer("version").notNull(),
+    changedBy: text("changed_by"),
+    source: text("source").notNull(),
+    diff: jsonb("diff").$type<Record<string, unknown>>().default(sql`'{}'::jsonb`).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull()
+  },
+  (table) => [
+    uniqueIndex("entity_versions_entity_version_unique").on(table.entityType, table.entityId, table.version),
+    index("entity_versions_entity_idx").on(table.entityType, table.entityId),
+    check("entity_versions_entity_type_not_blank", sql`length(trim(${table.entityType})) > 0`),
+    check("entity_versions_source_not_blank", sql`length(trim(${table.source})) > 0`),
+    check("entity_versions_version_positive", sql`${table.version} > 0`),
+    check("entity_versions_diff_object", sql`jsonb_typeof(${table.diff}) = 'object'`)
+  ]
+);
+
 export const payments = pgTable(
   "payments",
   {
@@ -195,16 +455,20 @@ export const payments = pgTable(
     orderId: uuid("order_id")
       .notNull()
       .references(() => orders.id, { onDelete: "restrict" }),
+    invoiceId: uuid("invoice_id").references(() => invoices.id, { onDelete: "set null" }),
     paymentMethod: paymentMethodEnum("payment_method").notNull(),
     amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
     isDesignDeposit: boolean("is_design_deposit").default(false).notNull(),
     reference: text("reference"),
     notes: text("notes"),
+    odooPaymentId: text("odoo_payment_id"),
+    alegraPaymentId: text("alegra_payment_id"),
     paidAt: timestamp("paid_at", { withTimezone: true }),
     ...timestamps
   },
   (table) => [
     index("payments_order_id_idx").on(table.orderId),
+    index("payments_invoice_id_idx").on(table.invoiceId),
     index("payments_paid_at_idx").on(table.paidAt),
     check("payments_amount_non_negative", sql`${table.amount} >= 0`)
   ]
@@ -217,16 +481,25 @@ export const eventBus = pgTable(
     eventType: axisEventTypeEnum("event_type").notNull(),
     aggregateType: text("aggregate_type").notNull(),
     aggregateId: uuid("aggregate_id"),
+    entityType: text("entity_type"),
+    entityId: uuid("entity_id"),
+    source: text("source").notNull().default("supabase"),
+    status: text("status").notNull().default("pending"),
     orderId: uuid("order_id").references(() => orders.id, { onDelete: "set null" }),
     payload: jsonb("payload").$type<Record<string, unknown>>().default(sql`'{}'::jsonb`).notNull(),
     processedAt: timestamp("processed_at", { withTimezone: true }),
     error: text("error"),
+    errorMessage: text("error_message"),
     ...timestamps
   },
   (table) => [
     index("event_bus_event_type_idx").on(table.eventType),
     index("event_bus_order_id_idx").on(table.orderId),
+    index("event_bus_entity_idx").on(table.entityType, table.entityId),
+    index("event_bus_status_idx").on(table.status),
     index("event_bus_created_at_idx").on(table.createdAt),
+    check("event_bus_source_not_blank", sql`length(trim(${table.source})) > 0`),
+    check("event_bus_status_not_blank", sql`length(trim(${table.status})) > 0`),
     check("event_bus_aggregate_type_not_blank", sql`length(trim(${table.aggregateType})) > 0`),
     check("event_bus_payload_object", sql`jsonb_typeof(${table.payload}) = 'object'`)
   ]
@@ -264,6 +537,9 @@ export const integrationMap = pgTable(
     internalId: uuid("internal_id").notNull(),
     externalEntity: text("external_entity").notNull(),
     externalId: text("external_id").notNull(),
+    externalUrl: text("external_url"),
+    lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+    syncStatus: text("sync_status").notNull().default("pending"),
     metadata: jsonb("metadata").$type<Record<string, unknown>>().default(sql`'{}'::jsonb`).notNull(),
     ...timestamps
   },
@@ -271,9 +547,11 @@ export const integrationMap = pgTable(
     unique("integration_map_provider_external_unique").on(table.provider, table.externalEntity, table.externalId),
     index("integration_map_internal_idx").on(table.internalEntity, table.internalId),
     index("integration_map_provider_idx").on(table.provider),
+    index("integration_map_sync_status_idx").on(table.syncStatus),
     check("integration_map_internal_entity_not_blank", sql`length(trim(${table.internalEntity})) > 0`),
     check("integration_map_external_entity_not_blank", sql`length(trim(${table.externalEntity})) > 0`),
     check("integration_map_external_id_not_blank", sql`length(trim(${table.externalId})) > 0`),
+    check("integration_map_sync_status_not_blank", sql`length(trim(${table.syncStatus})) > 0`),
     check("integration_map_metadata_object", sql`jsonb_typeof(${table.metadata}) = 'object'`)
   ]
 );
@@ -281,6 +559,8 @@ export const integrationMap = pgTable(
 export const customersRelations = relations(customers, ({ many }) => ({
   designCodes: many(designCodes),
   orders: many(orders),
+  quotations: many(quotations),
+  invoices: many(invoices),
   conversations: many(conversations)
 }));
 
@@ -289,7 +569,8 @@ export const designCodesRelations = relations(designCodes, ({ one, many }) => ({
     fields: [designCodes.customerId],
     references: [customers.id]
   }),
-  orders: many(orders)
+  orders: many(orders),
+  designs: many(designs)
 }));
 
 export const ordersRelations = relations(orders, ({ one, many }) => ({
@@ -297,12 +578,22 @@ export const ordersRelations = relations(orders, ({ one, many }) => ({
     fields: [orders.customerId],
     references: [customers.id]
   }),
+  quotation: one(quotations, {
+    fields: [orders.quotationId],
+    references: [quotations.id],
+    relationName: "orders_primary_quotation"
+  }),
   designCode: one(designCodes, {
     fields: [orders.designCodeId],
     references: [designCodes.id]
   }),
   items: many(orderItems),
+  quotations: many(quotations, { relationName: "order_quotations" }),
+  invoices: many(invoices),
   payments: many(payments),
+  designs: many(designs),
+  deliveries: many(deliveries),
+  tasks: many(tasks),
   events: many(eventBus),
   conversations: many(conversations)
 }));
@@ -314,10 +605,77 @@ export const orderItemsRelations = relations(orderItems, ({ one }) => ({
   })
 }));
 
+export const quotationsRelations = relations(quotations, ({ one, many }) => ({
+  customer: one(customers, {
+    fields: [quotations.customerId],
+    references: [customers.id]
+  }),
+  order: one(orders, {
+    fields: [quotations.orderId],
+    references: [orders.id],
+    relationName: "order_quotations"
+  }),
+  primaryForOrders: many(orders, { relationName: "orders_primary_quotation" }),
+  invoices: many(invoices)
+}));
+
+export const invoicesRelations = relations(invoices, ({ one, many }) => ({
+  customer: one(customers, {
+    fields: [invoices.customerId],
+    references: [customers.id]
+  }),
+  order: one(orders, {
+    fields: [invoices.orderId],
+    references: [orders.id]
+  }),
+  quotation: one(quotations, {
+    fields: [invoices.quotationId],
+    references: [quotations.id]
+  }),
+  payments: many(payments),
+  creditNotes: many(creditNotes)
+}));
+
+export const designsRelations = relations(designs, ({ one }) => ({
+  designCode: one(designCodes, {
+    fields: [designs.designCodeId],
+    references: [designCodes.id]
+  }),
+  order: one(orders, {
+    fields: [designs.orderId],
+    references: [orders.id]
+  })
+}));
+
+export const creditNotesRelations = relations(creditNotes, ({ one }) => ({
+  invoice: one(invoices, {
+    fields: [creditNotes.invoiceId],
+    references: [invoices.id]
+  })
+}));
+
+export const deliveriesRelations = relations(deliveries, ({ one }) => ({
+  order: one(orders, {
+    fields: [deliveries.orderId],
+    references: [orders.id]
+  })
+}));
+
+export const tasksRelations = relations(tasks, ({ one }) => ({
+  order: one(orders, {
+    fields: [tasks.orderId],
+    references: [orders.id]
+  })
+}));
+
 export const paymentsRelations = relations(payments, ({ one }) => ({
   order: one(orders, {
     fields: [payments.orderId],
     references: [orders.id]
+  }),
+  invoice: one(invoices, {
+    fields: [payments.invoiceId],
+    references: [invoices.id]
   })
 }));
 

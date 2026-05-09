@@ -48,6 +48,8 @@ export const PAYMENT_METHODS = [
   { value: "transferencia_bancaria", label: "Transferencia bancaria" },
   { value: "efectivo", label: "Efectivo" },
   { value: "tarjeta", label: "Tarjeta" },
+  { value: "pos", label: "POS" },
+  { value: "cheque", label: "Cheque" },
   { value: "stripe", label: "Stripe" },
   { value: "contra_entrega", label: "Contra entrega" }
 ] as const satisfies SelectOption<PaymentMethod>[];

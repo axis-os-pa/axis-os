@@ -28,6 +28,8 @@ export type PaymentMethod =
   | "transferencia_bancaria"
   | "efectivo"
   | "tarjeta"
+  | "pos"
+  | "cheque"
   | "stripe"
   | "contra_entrega";
 

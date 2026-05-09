@@ -1,0 +1,53 @@
+import "dotenv/config";
+
+export type BotConfig = {
+  discordClientId: string;
+  discordGuildId?: string;
+  discordLogsChannelId?: string;
+  discordQuotationsChannelId?: string;
+  discordTestChannelId?: string;
+  discordToken: string;
+  n8nCreateQuotationWebhookUrl: string;
+  n8nQuotationContactLookupWebhookUrl: string;
+  n8nWebhookTimeoutMs: number;
+};
+
+function requiredEnv(name: string): string {
+  const value = process.env[name]?.trim();
+
+  if (!value) {
+    throw new Error(`Missing required environment variable: ${name}`);
+  }
+
+  return value;
+}
+
+function optionalEnv(name: string): string | undefined {
+  const value = process.env[name]?.trim();
+  return value ? value : undefined;
+}
+
+function parseTimeout(value: string | undefined): number {
+  if (!value) return 5_000;
+
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 5_000;
+}
+
+export function loadConfig(): BotConfig {
+  return {
+    discordClientId: requiredEnv("DISCORD_CLIENT_ID"),
+    discordGuildId: optionalEnv("DISCORD_GUILD_ID"),
+    discordLogsChannelId: optionalEnv("DISCORD_LOGS_CHANNEL_ID"),
+    discordQuotationsChannelId: optionalEnv("DISCORD_QUOTATIONS_CHANNEL_ID"),
+    discordTestChannelId: optionalEnv("DISCORD_TEST_CHANNEL_ID"),
+    discordToken: requiredEnv("DISCORD_TOKEN"),
+    n8nCreateQuotationWebhookUrl:
+      optionalEnv("N8N_CREATE_QUOTATION_WEBHOOK_URL") ??
+      "http://127.0.0.1:5678/webhook/discord/create-quotation",
+    n8nQuotationContactLookupWebhookUrl:
+      optionalEnv("N8N_QUOTATION_CONTACT_LOOKUP_WEBHOOK_URL") ??
+      "http://127.0.0.1:5678/webhook/discord/quotation-contact-lookup",
+    n8nWebhookTimeoutMs: parseTimeout(process.env.N8N_WEBHOOK_TIMEOUT_MS)
+  };
+}

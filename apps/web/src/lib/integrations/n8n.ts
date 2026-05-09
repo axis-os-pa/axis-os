@@ -11,6 +11,18 @@ export type AxisOrderCreatedWebhookPayload = {
   source: "axis-web";
 };
 
+type AxisOrderCreatedN8nEnvelope = {
+  event_id: string;
+  event_type: "order.created";
+  occurred_at: string;
+  payload: {
+    customer_id: string;
+    order_id: string;
+    payment_id: string | null;
+  };
+  source: "axis-web";
+};
+
 export type N8nWebhookDeliveryResult =
   | {
       delivered: true;
@@ -34,6 +46,20 @@ function toDeliveryError(error: unknown) {
   return "Error desconocido enviando webhook axis-order-created a n8n.";
 }
 
+function toN8nEnvelope(payload: AxisOrderCreatedWebhookPayload): AxisOrderCreatedN8nEnvelope {
+  return {
+    event_id: payload.eventId,
+    event_type: payload.eventType,
+    occurred_at: payload.occurredAt,
+    payload: {
+      customer_id: payload.customerId,
+      order_id: payload.orderId,
+      payment_id: payload.paymentId
+    },
+    source: payload.source
+  };
+}
+
 export async function triggerAxisOrderCreatedWebhook(
   payload: AxisOrderCreatedWebhookPayload,
   timeoutMs = DEFAULT_WEBHOOK_TIMEOUT_MS
@@ -43,7 +69,7 @@ export async function triggerAxisOrderCreatedWebhook(
 
   try {
     const response = await fetch(getAxisOrderCreatedWebhookUrl(), {
-      body: JSON.stringify(payload),
+      body: JSON.stringify(toN8nEnvelope(payload)),
       cache: "no-store",
       headers: {
         "Content-Type": "application/json"
