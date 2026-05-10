@@ -233,6 +233,14 @@ Respuesta esperada si falla [[n8n]]:
 
 Objetivo: registrar abono desde `/abono`.
 
+Nota actual de implementacion (2026-05-10):
+
+- Este endpoint queda reemplazado por `POST /webhook/discord/invoice-action` para operar por factura seleccionada.
+- El bot ahora usa:
+  - `POST /webhook/discord/invoice-lookup` (telefono -> facturas activas)
+  - `POST /webhook/discord/invoice-action` (aplicar abono/deposito/cancelacion/estado)
+  - `POST /webhook/discord/order-query` (pendientes y listas operativas)
+
 Input esperado:
 
 - `order_id`

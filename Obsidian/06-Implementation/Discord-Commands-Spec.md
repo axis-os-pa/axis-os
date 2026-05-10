@@ -276,27 +276,64 @@ Respuesta Discord: orden creada con ID.
 Sintaxis:
 
 ```text
-/abono <orderId> monto:<amount> metodo:<method> fecha_hora:<datetime>
+/abono telefono:<phone> [factura:<invoice>] monto:<amount> metodo:<method>
 ```
 
 Ejemplo:
 
 ```text
-/abono ORD-1001 monto:50 metodo:yappy fecha_hora:2026-05-09T10:00:00
+/abono telefono:"6412-4796" monto:50 metodo:yappy
 ```
 
 Validaciones:
 
-- Orden existe.
+- Contacto existe.
+- Factura activa existe para ese contacto.
 - Monto mayor a cero.
 - Metodo permitido.
 - Idempotency key no usada.
 
 Evento generado: `payment.received`.
 
-Cambios en SOT: crea `payments`, actualiza estado financiero.
+Cambios en SOT: crea `payments`, actualiza `invoices.balance` y estado financiero.
 
 Respuesta Discord: abono registrado y saldo actualizado. Saldo exacto: Pendiente por definir.
+
+## /deposito_diseno
+
+Sintaxis:
+
+```text
+/deposito_diseno telefono:<phone> [factura:<invoice>] [metodo:<method>]
+```
+
+Reglas:
+
+- No solicita monto.
+- Monto fijo operativo: `9.35 + 7% ITBMS` (redondeado operativo a `10.00` USD en SOT).
+- Requiere factura activa.
+
+Evento generado: `payment.received`.
+
+Cambios en SOT: crea `payments` con `is_design_deposit = true`, actualiza balance de factura.
+
+## /cancelacion
+
+Sintaxis:
+
+```text
+/cancelacion telefono:<phone> [factura:<invoice>]
+```
+
+Reglas:
+
+- Requiere factura activa.
+- Al cancelar, la factura deja de ser activa y pasa a estado `cancelled`.
+- Facturas `cancelled/cancelada/anulada/void` no aparecen en el selector de facturas activas.
+
+Evento generado: `invoice.cancelled`.
+
+Cambios en SOT: actualiza `invoices.status = cancelled` y excluye la factura de lookups activos.
 
 ## /aprobado
 

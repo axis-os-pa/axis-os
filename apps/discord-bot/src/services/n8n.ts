@@ -7,6 +7,14 @@ import type {
   CreateQuotationPayload,
   CreateQuotationResponse
 } from "../types/quotation.js";
+import type {
+  InvoiceActionPayload,
+  InvoiceActionResponse,
+  InvoiceLookupPayload,
+  InvoiceLookupResponse,
+  OrderQueryPayload,
+  OrderQueryResponse
+} from "../types/ops.js";
 import { PRICE_TIERS, type CatalogItem, type PriceTier } from "../types/quotation.js";
 
 export class N8nRequestError extends Error {
@@ -206,4 +214,28 @@ export function createContact(input: {
   url: string;
 }) {
   return postJson<CreateContactResponse>(input.url, input.payload, input.timeoutMs);
+}
+
+export function lookupActiveInvoices(input: {
+  payload: InvoiceLookupPayload;
+  timeoutMs: number;
+  url: string;
+}) {
+  return postJson<InvoiceLookupResponse>(input.url, input.payload, input.timeoutMs);
+}
+
+export function executeInvoiceAction(input: {
+  payload: InvoiceActionPayload;
+  timeoutMs: number;
+  url: string;
+}) {
+  return postJson<InvoiceActionResponse>(input.url, input.payload, input.timeoutMs);
+}
+
+export function runOrderQuery(input: {
+  payload: OrderQueryPayload;
+  timeoutMs: number;
+  url: string;
+}) {
+  return postJson<OrderQueryResponse>(input.url, input.payload, input.timeoutMs);
 }

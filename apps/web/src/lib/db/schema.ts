@@ -392,6 +392,27 @@ export const invoices = pgTable(
   ]
 );
 
+export const invoiceOrders = pgTable(
+  "invoice_orders",
+  {
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .references(() => invoices.id, { onDelete: "cascade" }),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "restrict" }),
+    allocatedTotal: numeric("allocated_total", { precision: 12, scale: 2 }).default("0").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull()
+  },
+  (table) => [
+    primaryKey({ columns: [table.invoiceId, table.orderId] }),
+    index("invoice_orders_invoice_id_idx").on(table.invoiceId),
+    index("invoice_orders_order_id_idx").on(table.orderId),
+    check("invoice_orders_allocated_total_non_negative", sql`${table.allocatedTotal} >= 0`)
+  ]
+);
+
 export const designs = pgTable(
   "designs",
   {
@@ -686,6 +707,7 @@ export const ordersRelations = relations(orders, ({ one, many }) => ({
   items: many(orderItems),
   quotations: many(quotations, { relationName: "order_quotations" }),
   invoices: many(invoices),
+  invoiceOrders: many(invoiceOrders),
   payments: many(payments),
   designs: many(designs),
   deliveries: many(deliveries),
@@ -736,8 +758,20 @@ export const invoicesRelations = relations(invoices, ({ one, many }) => ({
     fields: [invoices.quotationId],
     references: [quotations.id]
   }),
+  invoiceOrders: many(invoiceOrders),
   payments: many(payments),
   creditNotes: many(creditNotes)
+}));
+
+export const invoiceOrdersRelations = relations(invoiceOrders, ({ one }) => ({
+  invoice: one(invoices, {
+    fields: [invoiceOrders.invoiceId],
+    references: [invoices.id]
+  }),
+  order: one(orders, {
+    fields: [invoiceOrders.orderId],
+    references: [orders.id]
+  })
 }));
 
 export const designsRelations = relations(designs, ({ one }) => ({

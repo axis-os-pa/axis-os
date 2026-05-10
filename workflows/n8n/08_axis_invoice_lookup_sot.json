@@ -1,0 +1,118 @@
+[
+  {
+    "id": "AXISInvoiceLookup01",
+    "name": "AXIS - Discord - Invoice Lookup",
+    "active": true,
+    "nodes": [
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "discord/invoice-lookup",
+          "responseMode": "responseNode",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.1,
+        "position": [
+          0,
+          0
+        ],
+        "id": "2cef0fe1-4fdf-4d2f-b111-d9f4a7c95f2f",
+        "name": "Webhook",
+        "webhookId": "b9bb59f1-8f7e-49de-b475-c2fb25327144"
+      },
+      {
+        "parameters": {
+          "jsCode": "const payload = $json.body ?? $json;\nconst payloadJson = JSON.stringify(payload);\nreturn [{ json: { payload, payload_base64: Buffer.from(payloadJson, 'utf8').toString('base64') } }];"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          240,
+          0
+        ],
+        "id": "86468ff5-c88c-4f04-95a0-2e2ffc85cc6e",
+        "name": "Prepare payload"
+      },
+      {
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "WITH input AS (\n  SELECT convert_from(decode('{{ $json.payload_base64 }}', 'base64'), 'UTF8')::jsonb AS payload\n),\nnormalized AS (\n  SELECT\n    payload,\n    lower(trim(coalesce(payload->>'command', ''))) AS command,\n    nullif(trim(payload #>> '{customer,phone}'), '') AS phone,\n    regexp_replace(coalesce(payload #>> '{customer,phone}', ''), '[^0-9]', '', 'g') AS phone_digits\n  FROM input\n),\ncustomer_match AS (\n  SELECT c.id, c.customer_name, c.contact_name, c.phone\n  FROM public.customers c\n  JOIN normalized n ON n.phone IS NOT NULL\n    AND (\n      c.phone = n.phone\n      OR regexp_replace(c.phone, '[^0-9]', '', 'g') = n.phone_digits\n    )\n  ORDER BY CASE WHEN c.phone = n.phone THEN 0 ELSE 1 END, c.updated_at DESC\n  LIMIT 1\n),\ninvoice_rows AS (\n  SELECT\n    i.id,\n    i.invoice_number,\n    i.status,\n    i.total,\n    i.balance,\n    i.updated_at\n  FROM public.invoices i\n  JOIN customer_match c ON c.id = i.customer_id\n  WHERE lower(trim(i.status)) NOT IN ('cancelled', 'cancelada', 'anulada', 'void')\n  ORDER BY i.updated_at DESC NULLS LAST, i.created_at DESC\n),\ninvoice_json AS (\n  SELECT coalesce(\n    jsonb_agg(\n      jsonb_build_object(\n        'id', i.id,\n        'invoice_number', i.invoice_number,\n        'status', i.status,\n        'total', i.total,\n        'balance', i.balance\n      )\n      ORDER BY i.updated_at DESC NULLS LAST\n    ),\n    '[]'::jsonb\n  ) AS invoices\n  FROM invoice_rows i\n)\nSELECT\n  CASE\n    WHEN n.phone IS NULL THEN false\n    WHEN NOT EXISTS (SELECT 1 FROM customer_match) THEN false\n    ELSE true\n  END AS ok,\n  CASE\n    WHEN n.phone IS NULL THEN 'VALIDATION_ERROR'\n    WHEN NOT EXISTS (SELECT 1 FROM customer_match) THEN 'CUSTOMER_NOT_FOUND'\n    ELSE null\n  END AS code,\n  CASE\n    WHEN n.phone IS NULL THEN 'Telefono requerido.'\n    WHEN NOT EXISTS (SELECT 1 FROM customer_match) THEN 'Cliente no encontrado. Usa /crear_contacto primero.'\n    WHEN jsonb_array_length(ij.invoices) = 0 THEN 'No hay facturas activas para este contacto.'\n    ELSE 'Facturas activas encontradas.'\n  END AS message,\n  CASE\n    WHEN EXISTS (SELECT 1 FROM customer_match) THEN (\n      SELECT jsonb_build_object(\n        'id', c.id,\n        'customer_name', c.customer_name,\n        'contact_name', c.contact_name,\n        'phone', c.phone\n      )\n      FROM customer_match c\n    )\n    ELSE null\n  END AS customer,\n  ij.invoices AS invoices\nFROM normalized n\nCROSS JOIN invoice_json ij;",
+          "options": {
+            "queryBatching": "single"
+          }
+        },
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 2.6,
+        "position": [
+          520,
+          0
+        ],
+        "id": "7f717c4a-fcc0-4f95-b77c-21f8b4fdf876",
+        "name": "Lookup active invoices",
+        "credentials": {
+          "postgres": {
+            "id": "AXISLOCALPG01",
+            "name": "AXIS Local Supabase Postgres"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "={{ JSON.stringify($json) }}",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5,
+        "position": [
+          780,
+          0
+        ],
+        "id": "c2c554e2-2456-48d3-a1f5-8e1a7f09a4cd",
+        "name": "Respond"
+      }
+    ],
+    "connections": {
+      "Webhook": {
+        "main": [
+          [
+            {
+              "node": "Prepare payload",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Prepare payload": {
+        "main": [
+          [
+            {
+              "node": "Lookup active invoices",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Lookup active invoices": {
+        "main": [
+          [
+            {
+              "node": "Respond",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "binaryMode": "separate"
+    },
+    "pinData": {},
+    "tags": []
+  }
+]

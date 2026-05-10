@@ -1,0 +1,118 @@
+[
+  {
+    "id": "AXISInvoiceAction01",
+    "name": "AXIS - Discord - Invoice Action",
+    "active": true,
+    "nodes": [
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "discord/invoice-action",
+          "responseMode": "responseNode",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.1,
+        "position": [
+          0,
+          0
+        ],
+        "id": "2308a0b5-50db-43f2-b7af-aab24f6d3ca8",
+        "name": "Webhook",
+        "webhookId": "2e25726b-ef22-4f67-96d4-b4ec48e4f50c"
+      },
+      {
+        "parameters": {
+          "jsCode": "const payload = $json.body ?? $json;\nconst payloadJson = JSON.stringify(payload);\nreturn [{ json: { payload, payload_base64: Buffer.from(payloadJson, 'utf8').toString('base64') } }];"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          240,
+          0
+        ],
+        "id": "87766f80-7db9-4eb5-9c51-42a1c1ec2352",
+        "name": "Prepare payload"
+      },
+      {
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "WITH input AS (\n  SELECT convert_from(decode('{{ $json.payload_base64 }}', 'base64'), 'UTF8')::jsonb AS payload\n),\nnormalized AS (\n  SELECT\n    payload,\n    lower(trim(coalesce(payload->>'command', ''))) AS command,\n    nullif(trim(payload #>> '{invoice,id}'), '') AS invoice_id,\n    coalesce(nullif(trim(payload #>> '{discord,username}'), ''), nullif(trim(payload #>> '{discord,user_id}'), ''), 'discord-bot') AS actor,\n    CASE\n      WHEN coalesce(payload #>> '{payment,amount}', '') ~ '^[0-9]+(\\\\.[0-9]+)?$' THEN (payload #>> '{payment,amount}')::numeric\n      ELSE null\n    END AS payment_amount,\n    lower(trim(coalesce(payload #>> '{payment,method}', ''))) AS payment_method_raw\n  FROM input\n),\ninvoice_match AS (\n  SELECT i.*\n  FROM public.invoices i\n  JOIN normalized n ON n.invoice_id IS NOT NULL AND i.id = n.invoice_id::uuid\n  LIMIT 1\n),\norder_links AS (\n  SELECT io.order_id\n  FROM public.invoice_orders io\n  JOIN invoice_match im ON im.id = io.invoice_id\n  UNION\n  SELECT im.order_id\n  FROM invoice_match im\n  WHERE im.order_id IS NOT NULL\n),\nprimary_order AS (\n  SELECT order_id\n  FROM order_links\n  LIMIT 1\n),\npayment_input AS (\n  SELECT\n    n.command,\n    CASE\n      WHEN n.command = 'abono' THEN n.payment_amount\n      WHEN n.command = 'deposito_diseno' THEN 10.00::numeric\n      ELSE null\n    END AS amount,\n    CASE\n      WHEN n.command = 'abono' THEN\n        CASE n.payment_method_raw\n          WHEN 'tarjeta_debito' THEN 'tarjeta'\n          WHEN 'tarjeta_credito' THEN 'tarjeta'\n          WHEN 'pagalo_facil' THEN 'tarjeta'\n          WHEN 'yappy' THEN 'yappy'\n          WHEN 'efectivo' THEN 'efectivo'\n          WHEN 'cheque' THEN 'cheque'\n          WHEN 'transferencia_bancaria' THEN 'transferencia_bancaria'\n          WHEN 'tarjeta' THEN 'tarjeta'\n          WHEN 'pos' THEN 'pos'\n          WHEN 'stripe' THEN 'stripe'\n          WHEN 'contra_entrega' THEN 'contra_entrega'\n          ELSE null\n        END\n      WHEN n.command = 'deposito_diseno' THEN\n        CASE\n          WHEN n.payment_method_raw IN ('yappy', 'efectivo', 'transferencia_bancaria', 'tarjeta') THEN n.payment_method_raw\n          ELSE 'transferencia_bancaria'\n        END\n      ELSE null\n    END AS payment_method,\n    n.actor\n  FROM normalized n\n),\npayment_validation AS (\n  SELECT\n    pi.command,\n    pi.amount,\n    pi.payment_method,\n    CASE\n      WHEN pi.command = 'abono' AND (pi.amount IS NULL OR pi.amount <= 0) THEN false\n      WHEN pi.command = 'abono' AND pi.payment_method IS NULL THEN false\n      WHEN pi.command = 'deposito_diseno' AND pi.payment_method IS NULL THEN false\n      ELSE true\n    END AS is_valid\n  FROM payment_input pi\n),\ninserted_payment AS (\n  INSERT INTO public.payments (order_id, invoice_id, payment_method, amount, is_design_deposit, notes, paid_at)\n  SELECT\n    po.order_id,\n    im.id,\n    pv.payment_method::public.payment_method,\n    pv.amount,\n    pv.command = 'deposito_diseno',\n    CASE\n      WHEN pv.command = 'deposito_diseno' THEN 'Deposito de diseno registrado desde Discord.'\n      ELSE 'Abono registrado desde Discord.'\n    END,\n    now()\n  FROM payment_validation pv\n  CROSS JOIN invoice_match im\n  CROSS JOIN primary_order po\n  WHERE pv.command IN ('abono', 'deposito_diseno')\n    AND pv.is_valid = true\n  RETURNING id, amount\n),\ninvoice_after_payment AS (\n  UPDATE public.invoices i\n  SET\n    balance = greatest(0, i.balance - p.amount),\n    status = CASE\n      WHEN greatest(0, i.balance - p.amount) = 0 THEN 'paid'\n      WHEN lower(trim(i.status)) IN ('draft', 'active') THEN 'partially_paid'\n      ELSE i.status\n    END,\n    updated_at = now()\n  FROM inserted_payment p, invoice_match im\n  WHERE i.id = im.id\n  RETURNING i.id, i.invoice_number, i.status, i.total, i.balance\n),\ninvoice_cancelled AS (\n  UPDATE public.invoices i\n  SET\n    status = 'cancelled',\n    balance = 0,\n    updated_at = now()\n  FROM normalized n, invoice_match im\n  WHERE i.id = im.id\n    AND n.command = 'cancelacion'\n    AND lower(trim(i.status)) NOT IN ('cancelled', 'cancelada', 'anulada', 'void')\n  RETURNING i.id, i.invoice_number, i.status, i.total, i.balance\n),\nstatus_target AS (\n  SELECT\n    n.command,\n    CASE n.command\n      WHEN 'aprobado' THEN 'diseno_aprobado'\n      WHEN 'orden_ok' THEN 'lista_para_produccion'\n      WHEN 'impreso' THEN 'impresion'\n      WHEN 'pasar_costura' THEN 'costura'\n      WHEN 'completo' THEN 'lista_entrega'\n      WHEN 'enviado' THEN 'enviada'\n      WHEN 'entregado' THEN 'entregada'\n      ELSE null\n    END AS next_status,\n    CASE n.command\n      WHEN 'aprobado' THEN 'design.approved'::public.axis_event_type\n      WHEN 'orden_ok' THEN 'order.production_ready'::public.axis_event_type\n      WHEN 'impreso' THEN 'order.printed'::public.axis_event_type\n      WHEN 'pasar_costura' THEN 'order.sewing'::public.axis_event_type\n      WHEN 'completo' THEN 'order.ready_for_delivery'::public.axis_event_type\n      WHEN 'enviado' THEN 'delivery.sent'::public.axis_event_type\n      WHEN 'entregado' THEN 'delivery.delivered'::public.axis_event_type\n      ELSE null\n    END AS event_type\n  FROM normalized n\n),\nupdated_orders AS (\n  UPDATE public.orders o\n  SET status = st.next_status::public.order_status, updated_at = now()\n  FROM order_links l\n  CROSS JOIN status_target st\n  WHERE st.next_status IS NOT NULL\n    AND o.id = l.order_id\n  RETURNING o.id, o.order_number, o.status\n),\norder_events AS (\n  INSERT INTO public.event_bus (event_type, aggregate_type, aggregate_id, entity_type, entity_id, source, order_id, payload, status)\n  SELECT\n    st.event_type,\n    'order',\n    uo.id,\n    'order',\n    uo.id,\n    'discord',\n    uo.id,\n    jsonb_build_object(\n      'command', st.command,\n      'order_id', uo.id,\n      'order_number', uo.order_number,\n      'status', uo.status\n    ),\n    'pending'\n  FROM updated_orders uo\n  CROSS JOIN status_target st\n  WHERE st.event_type IS NOT NULL\n  RETURNING id\n),\npayment_event AS (\n  INSERT INTO public.event_bus (event_type, aggregate_type, aggregate_id, entity_type, entity_id, source, order_id, payload, status)\n  SELECT\n    'payment.received'::public.axis_event_type,\n    'invoice',\n    im.id,\n    'invoice',\n    im.id,\n    'discord',\n    po.order_id,\n    jsonb_build_object(\n      'command', pv.command,\n      'invoice_id', im.id,\n      'payment_id', ip.id,\n      'amount', ip.amount,\n      'payment_method', pv.payment_method\n    ),\n    'pending'\n  FROM inserted_payment ip\n  CROSS JOIN payment_validation pv\n  CROSS JOIN invoice_match im\n  CROSS JOIN primary_order po\n  RETURNING id\n),\ncancel_event AS (\n  INSERT INTO public.event_bus (event_type, aggregate_type, aggregate_id, entity_type, entity_id, source, payload, status)\n  SELECT\n    'invoice.cancelled'::public.axis_event_type,\n    'invoice',\n    ic.id,\n    'invoice',\n    ic.id,\n    'discord',\n    jsonb_build_object(\n      'command', 'cancelacion',\n      'invoice_id', ic.id,\n      'invoice_number', ic.invoice_number\n    ),\n    'pending'\n  FROM invoice_cancelled ic\n  RETURNING id\n),\nestado_rows AS (\n  SELECT\n    o.id AS order_id,\n    o.order_number,\n    o.status,\n    o.desired_delivery_date,\n    c.customer_name,\n    im.invoice_number,\n    im.balance\n  FROM invoice_match im\n  LEFT JOIN order_links l ON true\n  LEFT JOIN public.orders o ON o.id = l.order_id\n  LEFT JOIN public.customers c ON c.id = o.customer_id\n),\nsummary_text AS (\n  SELECT\n    n.command,\n    CASE\n      WHEN n.command = 'estado_orden' THEN coalesce(\n        string_agg(\n          concat_ws(' | ',\n            coalesce(er.order_number, 'ORD-?'),\n            coalesce(er.status::text, '-'),\n            concat('Factura ', coalesce(er.invoice_number, '-')),\n            concat('Saldo $', coalesce(er.balance::text, '0')),\n            concat('Entrega ', coalesce(er.desired_delivery_date::text, '-'))\n          ),\n          E'\\n' ORDER BY er.order_number\n        ),\n        'No hay ordenes vinculadas a la factura.'\n      )\n      ELSE null\n    END AS summary\n  FROM normalized n\n  LEFT JOIN estado_rows er ON true\n  GROUP BY n.command\n),\nfinal_invoice AS (\n  SELECT * FROM invoice_after_payment\n  UNION ALL\n  SELECT * FROM invoice_cancelled\n),\nfinal_invoice_fallback AS (\n  SELECT im.id, im.invoice_number, im.status, im.total, im.balance\n  FROM invoice_match im\n  WHERE NOT EXISTS (SELECT 1 FROM final_invoice)\n)\nSELECT\n  CASE\n    WHEN n.command = '' THEN false\n    WHEN n.invoice_id IS NULL THEN false\n    WHEN NOT EXISTS (SELECT 1 FROM invoice_match) THEN false\n    WHEN n.command IN ('abono', 'deposito_diseno') AND NOT EXISTS (SELECT 1 FROM primary_order) THEN false\n    WHEN n.command IN ('abono', 'deposito_diseno') AND EXISTS (SELECT 1 FROM payment_validation pv WHERE pv.is_valid = false) THEN false\n    ELSE true\n  END AS ok,\n  CASE\n    WHEN n.command = '' THEN 'VALIDATION_ERROR'\n    WHEN n.invoice_id IS NULL THEN 'VALIDATION_ERROR'\n    WHEN NOT EXISTS (SELECT 1 FROM invoice_match) THEN 'INVOICE_NOT_FOUND'\n    WHEN n.command IN ('abono', 'deposito_diseno') AND NOT EXISTS (SELECT 1 FROM primary_order) THEN 'ORDER_NOT_LINKED'\n    WHEN n.command IN ('abono', 'deposito_diseno') AND EXISTS (SELECT 1 FROM payment_validation pv WHERE pv.is_valid = false) THEN 'PAYMENT_VALIDATION_ERROR'\n    ELSE null\n  END AS code,\n  CASE\n    WHEN n.command = '' THEN 'Comando requerido.'\n    WHEN n.invoice_id IS NULL THEN 'Factura requerida.'\n    WHEN NOT EXISTS (SELECT 1 FROM invoice_match) THEN 'Factura no encontrada.'\n    WHEN n.command IN ('abono', 'deposito_diseno') AND NOT EXISTS (SELECT 1 FROM primary_order) THEN 'La factura no tiene orden vinculada para registrar pagos.'\n    WHEN n.command IN ('abono', 'deposito_diseno') AND EXISTS (SELECT 1 FROM payment_validation pv WHERE pv.is_valid = false) THEN 'Monto/metodo invalido para el pago.'\n    WHEN n.command = 'cancelacion' AND EXISTS (SELECT 1 FROM invoice_cancelled) THEN 'Factura cancelada. Ya no aparece como activa.'\n    WHEN n.command = 'cancelacion' THEN 'La factura ya estaba cancelada.'\n    WHEN n.command IN ('abono', 'deposito_diseno') THEN 'Pago registrado correctamente.'\n    WHEN n.command = 'estado_orden' THEN coalesce((SELECT summary FROM summary_text st WHERE st.command = n.command), 'Sin datos de estado.')\n    WHEN n.command IN ('aprobado', 'orden_ok', 'impreso', 'pasar_costura', 'completo', 'enviado', 'entregado') THEN concat('Estado actualizado para ', (SELECT count(*) FROM updated_orders), ' orden(es).')\n    ELSE 'Operacion ejecutada.'\n  END AS message,\n  coalesce(\n    (\n      SELECT jsonb_build_object(\n        'id', fi.id,\n        'invoice_number', fi.invoice_number,\n        'status', fi.status,\n        'total', fi.total,\n        'balance', fi.balance\n      )\n      FROM final_invoice fi\n      LIMIT 1\n    ),\n    (\n      SELECT jsonb_build_object(\n        'id', ff.id,\n        'invoice_number', ff.invoice_number,\n        'status', ff.status,\n        'total', ff.total,\n        'balance', ff.balance\n      )\n      FROM final_invoice_fallback ff\n      LIMIT 1\n    )\n  ) AS invoice,\n  coalesce(\n    (\n      SELECT jsonb_agg(\n        jsonb_build_object(\n          'order_id', uo.id,\n          'order_number', uo.order_number,\n          'status', uo.status\n        ) ORDER BY uo.order_number\n      )\n      FROM updated_orders uo\n    ),\n    '[]'::jsonb\n  ) AS order_updates,\n  (SELECT summary FROM summary_text st WHERE st.command = n.command) AS summary\nFROM normalized n;",
+          "options": {
+            "queryBatching": "single"
+          }
+        },
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 2.6,
+        "position": [
+          540,
+          0
+        ],
+        "id": "87501a4e-f064-4516-b070-fef7ec4a8079",
+        "name": "Execute invoice action",
+        "credentials": {
+          "postgres": {
+            "id": "AXISLOCALPG01",
+            "name": "AXIS Local Supabase Postgres"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "={{ JSON.stringify($json) }}",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5,
+        "position": [
+          810,
+          0
+        ],
+        "id": "f18a4f66-e539-4080-af8f-ca88f4f44095",
+        "name": "Respond"
+      }
+    ],
+    "connections": {
+      "Webhook": {
+        "main": [
+          [
+            {
+              "node": "Prepare payload",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Prepare payload": {
+        "main": [
+          [
+            {
+              "node": "Execute invoice action",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Execute invoice action": {
+        "main": [
+          [
+            {
+              "node": "Respond",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "binaryMode": "separate"
+    },
+    "pinData": {},
+    "tags": []
+  }
+]

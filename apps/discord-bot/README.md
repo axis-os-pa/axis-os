@@ -63,6 +63,9 @@ N8N_QUOTATION_CONTACT_LOOKUP_WEBHOOK_URL=http://127.0.0.1:5678/webhook/discord/q
 N8N_CATALOG_WEBHOOK_URL=http://127.0.0.1:5678/webhook/discord/catalog
 N8N_CREATE_CONTACT_WEBHOOK_URL=http://127.0.0.1:5678/webhook/discord/create-contact
 N8N_CREATE_QUOTATION_WEBHOOK_URL=http://127.0.0.1:5678/webhook/discord/create-quotation
+N8N_INVOICE_LOOKUP_WEBHOOK_URL=http://127.0.0.1:5678/webhook/discord/invoice-lookup
+N8N_INVOICE_ACTION_WEBHOOK_URL=http://127.0.0.1:5678/webhook/discord/invoice-action
+N8N_ORDER_QUERY_WEBHOOK_URL=http://127.0.0.1:5678/webhook/discord/order-query
 N8N_WEBHOOK_TIMEOUT_MS=5000
 DEBUG_N8N_RESPONSES=false
 REDIS_URL=redis://127.0.0.1:6379
@@ -161,3 +164,18 @@ DEBUG_N8N_RESPONSES=true
 ```
 
 Por defecto debe quedar en `false`.
+
+## Comandos operativos
+
+El bot ya incluye:
+
+- Finanzas: `/abono`, `/deposito_diseno`, `/cancelacion`
+- Produccion: `/aprobado`, `/orden_ok`, `/impreso`, `/pasar_costura`, `/completo`
+- Logistica: `/enviado`, `/entregado`
+- Consulta puntual: `/estado_orden`
+- Consultas directas: `/pendientes`, `/entregas_hoy`, `/entregas_manana`, `/atrasados`, `/urgentes`
+
+Regla activa/cancelada:
+
+- Al ejecutar `/cancelacion`, n8n mueve la factura a `status='cancelled'`.
+- El lookup de facturas del bot solo devuelve facturas activas (excluye `cancelled/cancelada/anulada/void`).

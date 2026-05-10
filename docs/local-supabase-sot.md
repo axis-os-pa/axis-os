@@ -156,3 +156,18 @@ Last pricing SOT validation:
 - `catalog_item_prices` contains MVP seed prices for tiers `D`, `C`, `B`, `A`, `S`, and `SS`.
 - `create-quotation` calculated `unit_price`, `line_total`, `subtotal`, and `total_amount` from Supabase local.
 - Validation result: `Q-000008` with total `41.00` on 2026-05-10.
+
+## Finance/Operations SOT Rule
+
+New Discord operational webhooks:
+
+- `POST /webhook/discord/invoice-lookup`
+- `POST /webhook/discord/invoice-action`
+- `POST /webhook/discord/order-query`
+
+Cancellation rule:
+
+- When `/cancelacion` is executed, the invoice status is set to `cancelled`.
+- Invoice lookup only returns active invoices and excludes statuses
+  `cancelled`, `cancelada`, `anulada`, and `void`.
+- A cancelled invoice stops appearing in active invoice selections.

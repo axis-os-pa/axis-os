@@ -1,6 +1,7 @@
 import { Client, Events, GatewayIntentBits } from "discord.js";
 import { handleCrearContactoCommand } from "./commands/crear_contacto.js";
 import { handleCrearCotizacionCommand, handleCrearCotizacionInteraction } from "./commands/crear_cotizacion.js";
+import { handleSeguimientoCommand, handleSeguimientoInteraction } from "./commands/seguimiento_facturas.js";
 import { loadConfig } from "./config.js";
 import { initQuotationSessionStore } from "./state/quotationSessions.js";
 
@@ -28,6 +29,10 @@ client.on(Events.InteractionCreate, async (interaction) => {
         return;
       }
 
+      if (await handleSeguimientoCommand(interaction, config)) {
+        return;
+      }
+
       await interaction.reply({
         content: "Comando AXIS no soportado por este MVP.",
         ephemeral: true
@@ -35,7 +40,11 @@ client.on(Events.InteractionCreate, async (interaction) => {
       return;
     }
 
-    await handleCrearCotizacionInteraction(interaction, config);
+    if (await handleCrearCotizacionInteraction(interaction, config)) {
+      return;
+    }
+
+    await handleSeguimientoInteraction(interaction, config);
   } catch (error) {
     console.error("Error manejando interaccion Discord.", error);
 
