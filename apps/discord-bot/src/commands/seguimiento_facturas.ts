@@ -34,7 +34,7 @@ type PendingInvoiceAction = {
   createdAt: number;
   paymentAmount?: number;
   paymentMethod?: PaymentMethod;
-  sendChannel?: "whatsapp" | "email" | "discord_dm";
+  sendChannel?: "whatsapp" | "email" | "both";
   userId: string;
   discord: {
     channel_id: string;
@@ -51,7 +51,7 @@ type PendingQuotationAction = {
   splitATotal?: number;
   splitBTotal?: number;
   reason?: string;
-  sendChannel?: "whatsapp" | "email" | "discord_dm";
+  sendChannel?: "whatsapp" | "email" | "both";
   userId: string;
   discord: {
     channel_id: string;
@@ -226,21 +226,21 @@ export const enviarFacturaCommand = new SlashCommandBuilder()
   .setName("enviar_factura")
   .setDescription("Enviar factura por canal")
   .addStringOption((option) =>
+    option
+      .setName("canal")
+      .setDescription("Canal de envio")
+      .setRequired(true)
+      .addChoices(
+        { name: "WhatsApp", value: "whatsapp" },
+        { name: "E-mail", value: "email" },
+        { name: "Ambos", value: "both" }
+      )
+  )
+  .addStringOption((option) =>
     option.setName("factura").setDescription("Numero de factura (AX-000015-A) o ID interno").setRequired(false)
   )
   .addStringOption((option) =>
     option.setName("telefono").setDescription("Telefono para listar facturas ligadas al contacto").setRequired(false)
-  )
-  .addStringOption((option) =>
-    option
-      .setName("canal")
-      .setDescription("Canal de envio")
-      .setRequired(false)
-      .addChoices(
-        { name: "WhatsApp", value: "whatsapp" },
-        { name: "Email", value: "email" },
-        { name: "Discord DM", value: "discord_dm" }
-      )
   );
 
 export const crearFacturaCommand = new SlashCommandBuilder()
@@ -306,14 +306,17 @@ export const enviarCotizacionCommand = new SlashCommandBuilder()
       .setRequired(false)
       .addChoices(
         { name: "WhatsApp", value: "whatsapp" },
-        { name: "Email", value: "email" },
-        { name: "Discord DM", value: "discord_dm" }
+        { name: "E-mail", value: "email" },
+        { name: "Ambos", value: "both" }
       )
   );
 
 export const operacionesFiscalesPendientesCommand = new SlashCommandBuilder()
   .setName("operaciones_fiscales_pendientes")
   .setDescription("Ver listado de operaciones fiscales pendientes (Odoo/Alegra)");
+export const pendienteFiscalCommand = new SlashCommandBuilder()
+  .setName("pendiente_fiscal")
+  .setDescription("Alias corto de operaciones fiscales pendientes");
 
 export const pendientesCommand = new SlashCommandBuilder().setName("pendientes").setDescription("Ver ordenes pendientes");
 export const entregasHoyCommand = new SlashCommandBuilder().setName("entregas_hoy").setDescription("Ver entregas de hoy");
@@ -341,6 +344,7 @@ export const seguimientoCommands = [
   recuperarCotizacionCommand,
   enviarCotizacionCommand,
   operacionesFiscalesPendientesCommand,
+  pendienteFiscalCommand,
   pendientesCommand,
   entregasHoyCommand,
   entregasMananaCommand,
@@ -353,7 +357,7 @@ async function executeAction(
   invoiceId: string,
   config: BotConfig,
   interaction: ChatInputCommandInteraction | Interaction,
-  extra?: { paymentAmount?: number; paymentMethod?: PaymentMethod; sendChannel?: "whatsapp" | "email" | "discord_dm" }
+  extra?: { paymentAmount?: number; paymentMethod?: PaymentMethod; sendChannel?: "whatsapp" | "email" | "both" }
 ) {
   const payload: InvoiceActionPayload = {
     command,
@@ -414,7 +418,7 @@ async function handleQuotationCommand(interaction: ChatInputCommandInteraction, 
   const quotationNumber = interaction.options.getString("numero_cotizacion", false)?.trim();
   const phone = interaction.options.getString("telefono", false)?.trim();
   const reason = interaction.options.getString("motivo", false)?.trim();
-  const sendChannel = interaction.options.getString("canal", false) as "whatsapp" | "email" | "discord_dm" | null;
+  const sendChannel = interaction.options.getString("canal", false) as "whatsapp" | "email" | "both" | null;
   const invoicePlanMode =
     (interaction.options.getString("modo", false) as "single" | "split_two" | null) ?? "single";
   const splitATotal = interaction.options.getNumber("monto_a", false) ?? undefined;
@@ -547,7 +551,7 @@ async function handleQuotationCommand(interaction: ChatInputCommandInteraction, 
 export async function handleSeguimientoCommand(interaction: ChatInputCommandInteraction, config: BotConfig) {
   const command = interaction.commandName;
 
-  if (command === "operaciones_fiscales_pendientes") {
+  if (command === "operaciones_fiscales_pendientes" || command === "pendiente_fiscal") {
     await interaction.deferReply({ ephemeral: true });
     try {
       const response = await getFiscalPendingOperations({
@@ -569,7 +573,7 @@ export async function handleSeguimientoCommand(interaction: ChatInputCommandInte
       await interaction.editReply(response.summary ?? buildFiscalSummary(rows));
       return true;
     } catch (error) {
-      console.error("Fallo operaciones_fiscales_pendientes en n8n.", error);
+      console.error("Fallo consulta fiscal pendiente en n8n.", error);
       await interaction.editReply("No se pudo consultar operaciones fiscales pendientes. Revisa logs de n8n.");
       return true;
     }
@@ -617,7 +621,7 @@ export async function handleSeguimientoCommand(interaction: ChatInputCommandInte
     : undefined) as PaymentMethod | undefined;
   const sendChannel =
     command === "enviar_factura"
-      ? ((interaction.options.getString("canal", false) as "whatsapp" | "email" | "discord_dm" | null) ?? "whatsapp")
+      ? (interaction.options.getString("canal", true) as "whatsapp" | "email" | "both")
       : undefined;
 
   if (command !== "enviar_factura" && !phone) {

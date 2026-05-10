@@ -72,7 +72,7 @@ export type InvoiceActionPayload = {
     method?: PaymentMethod;
   };
   send?: {
-    channel?: "whatsapp" | "email" | "discord_dm";
+    channel?: "whatsapp" | "email" | "both";
   };
   source: "discord";
 };
@@ -107,14 +107,14 @@ export type QuotationActionPayload = {
     split_b_total?: number;
   };
   send?: {
-    channel?: "whatsapp" | "email" | "discord_dm";
+    channel?: "whatsapp" | "email" | "both";
   };
   reason?: string;
   source: "discord";
 };
 
 export type FiscalPendingPayload = {
-  command: "operaciones_fiscales_pendientes";
+  command: "operaciones_fiscales_pendientes" | "pendiente_fiscal";
   discord: DiscordActorPayload;
   source: "discord";
 };
