@@ -14,7 +14,7 @@ import {
   type MessageCreateOptions
 } from "discord.js";
 import type { BotConfig } from "../config.js";
-import { createQuotation, lookupQuotationContact } from "../services/n8n.js";
+import { createQuotation, getCatalog, lookupQuotationContact } from "../services/n8n.js";
 import {
   addQuotationItem,
   createQuotationSession,
@@ -22,7 +22,7 @@ import {
   getQuotationSession,
   removeQuotationItem
 } from "../state/quotationSessions.js";
-import { MOCK_CATALOG, PRICE_TIERS, type CatalogItem, type CreateQuotationPayload } from "../types/quotation.js";
+import { PRICE_TIERS, type CatalogItem, type CreateQuotationPayload } from "../types/quotation.js";
 
 const CUSTOM_ID_PREFIX = "axis_quote";
 
@@ -127,13 +127,13 @@ async function wizardRows(sessionId: string) {
   return [primary, secondary];
 }
 
-function catalogRow(sessionId: string) {
+function catalogRow(sessionId: string, items: CatalogItem[]) {
   return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
     new StringSelectMenuBuilder()
       .setCustomId(customId("select_product", sessionId))
       .setPlaceholder("Seleccionar producto o servicio")
       .addOptions(
-        MOCK_CATALOG.map((item) => ({
+        items.slice(0, 25).map((item) => ({
           description: item.type === "service" ? "Servicio" : "Producto",
           label: item.name,
           value: item.id
@@ -162,8 +162,19 @@ async function removeItemRow(sessionId: string) {
   ];
 }
 
-function findCatalogItem(productId: string): CatalogItem | undefined {
-  return MOCK_CATALOG.find((item) => item.id === productId);
+async function fetchCatalogItems(config: BotConfig) {
+  const response = await getCatalog({
+    timeoutMs: config.n8nWebhookTimeoutMs,
+    url: config.n8nCatalogWebhookUrl
+  });
+
+  if (!response.ok) return [];
+  return response.items;
+}
+
+async function findCatalogItem(config: BotConfig, productId: string): Promise<CatalogItem | undefined> {
+  const items = await fetchCatalogItems(config);
+  return items.find((item) => item.id === productId);
 }
 
 async function logTechnicalError(client: Client, config: BotConfig, message: string, error?: unknown) {
@@ -311,8 +322,18 @@ export async function handleCrearCotizacionInteraction(interaction: Interaction,
 
   if (interaction.isButton()) {
     if (parsed.action === "add_product") {
+      const items = await fetchCatalogItems(config);
+
+      if (items.length === 0) {
+        await interaction.reply({
+          content: "Catalogo no disponible. Revisa n8n/Supabase.",
+          ephemeral: true
+        });
+        return true;
+      }
+
       await interaction.reply({
-        components: [catalogRow(sessionId)],
+        components: [catalogRow(sessionId, items)],
         content: "Selecciona un producto o servicio.",
         ephemeral: true
       });
@@ -382,10 +403,10 @@ export async function handleCrearCotizacionInteraction(interaction: Interaction,
   if (interaction.isStringSelectMenu()) {
     if (parsed.action === "select_product") {
       const productId = interaction.values[0];
-      const item = findCatalogItem(productId);
+      const item = await findCatalogItem(config, productId);
 
       if (!item) {
-        await interaction.reply({ content: "Producto no encontrado en catalogo mock.", ephemeral: true });
+        await interaction.reply({ content: "Producto no encontrado en catalogo SOT.", ephemeral: true });
         return true;
       }
 
@@ -432,7 +453,7 @@ export async function handleCrearCotizacionInteraction(interaction: Interaction,
 
   if (interaction.isModalSubmit() && parsed.action === "qty_modal") {
     const [, productId] = parsed.parts;
-    const item = findCatalogItem(productId);
+    const item = await findCatalogItem(config, productId);
     const quantity = Number(interaction.fields.getTextInputValue("quantity"));
     const priceTier = interaction.fields.getTextInputValue("price_tier").trim().toUpperCase();
 
@@ -441,7 +462,9 @@ export async function handleCrearCotizacionInteraction(interaction: Interaction,
       return true;
     }
 
-    if (!PRICE_TIERS.includes(priceTier as (typeof PRICE_TIERS)[number])) {
+    const allowedPriceTiers = item?.allowedPriceTiers?.length ? item.allowedPriceTiers : PRICE_TIERS;
+
+    if (!allowedPriceTiers.includes(priceTier as (typeof PRICE_TIERS)[number])) {
       await interaction.reply({ content: "Tier invalido. Opciones: D, C, B, A, S o SS.", ephemeral: true });
       return true;
     }

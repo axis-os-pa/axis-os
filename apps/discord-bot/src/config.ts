@@ -9,6 +9,7 @@ export type BotConfig = {
   discordToken: string;
   n8nCreateContactWebhookUrl: string;
   n8nCreateQuotationWebhookUrl: string;
+  n8nCatalogWebhookUrl: string;
   n8nQuotationContactLookupWebhookUrl: string;
   n8nWebhookTimeoutMs: number;
   redisUrl?: string;
@@ -50,6 +51,8 @@ export function loadConfig(): BotConfig {
     n8nCreateQuotationWebhookUrl:
       optionalEnv("N8N_CREATE_QUOTATION_WEBHOOK_URL") ??
       "http://127.0.0.1:5678/webhook/discord/create-quotation",
+    n8nCatalogWebhookUrl:
+      optionalEnv("N8N_CATALOG_WEBHOOK_URL") ?? "http://127.0.0.1:5678/webhook/discord/catalog",
     n8nQuotationContactLookupWebhookUrl:
       optionalEnv("N8N_QUOTATION_CONTACT_LOOKUP_WEBHOOK_URL") ??
       "http://127.0.0.1:5678/webhook/discord/quotation-contact-lookup",

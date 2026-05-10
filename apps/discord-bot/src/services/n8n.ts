@@ -1,4 +1,5 @@
 import type {
+  CatalogResponse,
   ContactLookupPayload,
   ContactLookupResponse,
   CreateContactPayload,
@@ -6,6 +7,7 @@ import type {
   CreateQuotationPayload,
   CreateQuotationResponse
 } from "../types/quotation.js";
+import { PRICE_TIERS, type CatalogItem, type PriceTier } from "../types/quotation.js";
 
 export class N8nRequestError extends Error {
   constructor(
@@ -100,6 +102,45 @@ function normalizeContactLookupResponse(response: unknown): ContactLookupRespons
   };
 }
 
+function isPriceTier(value: unknown): value is PriceTier {
+  return typeof value === "string" && PRICE_TIERS.includes(value as PriceTier);
+}
+
+function normalizeCatalogResponse(response: unknown): CatalogResponse {
+  logN8nResponse("n8n catalog response", response);
+
+  const normalized = unwrapN8nResponse(response);
+
+  if (!isRecord(normalized) || normalized.ok !== true || !Array.isArray(normalized.items)) {
+    return {
+      message: "Respuesta invalida de catalogo desde n8n.",
+      ok: false
+    };
+  }
+
+  const items: CatalogItem[] = normalized.items
+    .filter(isRecord)
+    .map((item) => {
+      const allowedPriceTiers = Array.isArray(item.allowed_price_tiers)
+        ? item.allowed_price_tiers.filter(isPriceTier)
+        : undefined;
+      const type: CatalogItem["type"] = item.type === "service" ? "service" : "product";
+
+      return {
+        allowedPriceTiers,
+        id: optionalString(item.id) ?? "",
+        name: optionalString(item.name) ?? "",
+        type
+      };
+    })
+    .filter((item) => item.id && item.name);
+
+  return {
+    items,
+    ok: true
+  };
+}
+
 async function postJson<TResponse>(url: string, payload: unknown, timeoutMs: number): Promise<TResponse> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
@@ -151,6 +192,12 @@ export function createQuotation(input: {
   url: string;
 }) {
   return postJson<CreateQuotationResponse>(input.url, input.payload, input.timeoutMs);
+}
+
+export function getCatalog(input: { timeoutMs: number; url: string }) {
+  return postJson<unknown>(input.url, { source: "discord", command: "catalog" }, input.timeoutMs).then(
+    normalizeCatalogResponse
+  );
 }
 
 export function createContact(input: {

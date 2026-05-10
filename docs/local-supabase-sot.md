@@ -132,6 +132,7 @@ The script verifies:
 - `supabase_db_axis-os`, `axis-n8n`, `axis-discord-bot`, and `axis-redis` are running.
 - `axis-n8n` can reach `supabase_db_axis-os:5432` inside Docker.
 - `axis-discord-bot` can reach `redis:6379` inside Docker.
+- n8n catalog webhook returns active `catalog_items`.
 - Supabase local can return the latest `quotations`.
 
 Last manual end-to-end validation:
@@ -143,3 +144,9 @@ Last idempotency validation:
 - Repeated `POST /webhook/discord/create-quotation` with the same
   `idempotency_key` returned the same `quotation_id` and `quotation_number`.
 - Validation result: `Q-000006` on 2026-05-10.
+
+Last catalog SOT validation:
+
+- `POST /webhook/discord/catalog` returned 6 active catalog items from Supabase local.
+- `create-quotation` accepted `jersey-sublimado`, inserted the SOT catalog name, and created `Q-000007`.
+- `create-quotation` rejected a non-existent product id with `VALIDATION_ERROR`.

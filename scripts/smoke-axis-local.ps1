@@ -35,6 +35,18 @@ if ($LASTEXITCODE -ne 0) {
   throw "Discord bot cannot reach Redis."
 }
 
+$catalog = Invoke-RestMethod `
+  -Method Post `
+  -Uri "http://127.0.0.1:5678/webhook/discord/catalog" `
+  -ContentType "application/json" `
+  -Body '{"source":"discord","command":"catalog"}'
+
+if (-not $catalog.ok -or -not $catalog.items -or $catalog.items.Count -lt 1) {
+  throw "Catalog webhook did not return active catalog items."
+}
+
+Write-Host "[ok] n8n catalog webhook returned $($catalog.items.Count) items"
+
 docker exec supabase_db_axis-os psql -U postgres -d postgres -c "select quotation_number, source, created_at from public.quotations order by created_at desc limit 5;"
 if ($LASTEXITCODE -ne 0) {
   throw "Could not query Supabase local quotations."

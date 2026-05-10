@@ -58,6 +58,32 @@ Plataformas relacionadas:
 - [[Odoo]]
 - [[Chatwoot]]
 
+## catalog_items
+
+Descripcion: productos y servicios cotizables disponibles para el wizard de [[Discord]].
+
+Migracion real: `supabase/migrations/20260510010000_create_catalog_items.sql`.
+
+Campos principales:
+
+- `id`
+- `name`
+- `type`
+- `active`
+- `sort_order`
+- `allowed_price_tiers`
+- `metadata`
+
+Relaciones:
+
+- `quotation_items.product_id` usa `catalog_items.id`.
+- [[n8n]] valida items de cotizacion contra esta tabla antes de escribir en [[SOT]].
+
+Plataformas relacionadas:
+
+- [[Discord]]
+- [[n8n]]
+
 ## order_items
 
 Descripcion: items de orden por talla o por personalizacion.

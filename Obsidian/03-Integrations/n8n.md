@@ -47,6 +47,7 @@ Estado operativo local 2026-05-10:
 - Webhook `axis-order-created`.
 - Slash command `/abono`.
 - `POST /webhook/discord/quotation-contact-lookup`
+- `POST /webhook/discord/catalog`
 - `POST /webhook/discord/create-contact`
 - `POST /webhook/discord/create-quotation` con `idempotency_key`
 

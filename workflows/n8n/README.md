@@ -10,6 +10,7 @@ Current local workflows:
 - `04_axis_discord_command_router.json`: receives Discord slash commands from `apps/discord-bot`.
 - `05_axis_create_quotation_sot.json`: receives `/crear_cotizacion` payloads and writes real quotations to local Supabase SOT.
 - `06_axis_create_contact_sot.json`: receives `/crear_contacto` payloads and upserts customers in local Supabase SOT.
+- `07_axis_catalog_sot.json`: serves active quotation catalog items from local Supabase SOT.
 
 Local endpoints:
 
@@ -19,6 +20,7 @@ POST http://127.0.0.1:5678/webhook/axis-order-created
 POST http://127.0.0.1:5678/webhook/axis-discord-command
 POST http://127.0.0.1:5678/webhook/discord/create-quotation
 POST http://127.0.0.1:5678/webhook/discord/create-contact
+POST http://127.0.0.1:5678/webhook/discord/catalog
 ```
 
 SOT rule:
@@ -48,6 +50,16 @@ docker restart axis-n8n
 
 `05_axis_create_quotation_sot.json` uses `idempotency_key` to return the cached
 quotation response on duplicate submits instead of inserting another quotation.
+It validates product/service IDs and price tiers against `public.catalog_items`.
+
+Catalog SOT workflow:
+
+```powershell
+docker cp workflows/n8n/07_axis_catalog_sot.json axis-n8n:/tmp/07_axis_catalog_sot.json
+docker exec axis-n8n n8n import:workflow --input=/tmp/07_axis_catalog_sot.json
+docker exec axis-n8n n8n publish:workflow --id=AXISCatalog01
+docker restart axis-n8n
+```
 
 Required n8n Postgres credential:
 

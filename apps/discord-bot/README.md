@@ -24,14 +24,14 @@ Flujo:
 
 1. Busca contacto en n8n.
 2. Muestra datos del cliente en mensaje ephemeral.
-3. Permite agregar productos o servicios desde catalogo mock.
+3. Permite agregar productos o servicios desde catalogo SOT via n8n.
 4. Pide cantidad y tier `D`, `C`, `B`, `A`, `S` o `SS` en el mismo modal.
 5. Permite agregar varios items.
 6. Permite eliminar items.
 7. Muestra resumen.
 8. Confirma y envia payload final a n8n.
 
-## Catalogo mock MVP
+## Catalogo SOT MVP
 
 - Jersey sublimado
 - Short deportivo
@@ -40,7 +40,7 @@ Flujo:
 - Servicio de diseno
 - Envio
 
-Nota: para MVP, productos y servicios viven en un mismo selector. Luego puede separarse en botones distintos si el catalogo real lo requiere.
+Nota: para MVP, productos y servicios viven en un mismo selector y se leen desde `public.catalog_items` en Supabase local.
 
 ## Variables de entorno
 
@@ -56,6 +56,7 @@ DISCORD_QUOTATIONS_CHANNEL_ID=
 DISCORD_LOGS_CHANNEL_ID=
 
 N8N_QUOTATION_CONTACT_LOOKUP_WEBHOOK_URL=http://127.0.0.1:5678/webhook/discord/quotation-contact-lookup
+N8N_CATALOG_WEBHOOK_URL=http://127.0.0.1:5678/webhook/discord/catalog
 N8N_CREATE_CONTACT_WEBHOOK_URL=http://127.0.0.1:5678/webhook/discord/create-contact
 N8N_CREATE_QUOTATION_WEBHOOK_URL=http://127.0.0.1:5678/webhook/discord/create-quotation
 N8N_WEBHOOK_TIMEOUT_MS=5000
@@ -99,6 +100,7 @@ Prerrequisitos:
 - Guild commands desplegados con `pnpm.cmd run deploy`.
 - n8n corriendo con estos webhooks activos:
   - `N8N_QUOTATION_CONTACT_LOOKUP_WEBHOOK_URL`
+  - `N8N_CATALOG_WEBHOOK_URL`
   - `N8N_CREATE_CONTACT_WEBHOOK_URL`
   - `N8N_CREATE_QUOTATION_WEBHOOK_URL`
 - Canal de prueba `#axis-bot-test` configurado en `DISCORD_TEST_CHANNEL_ID`, o canales vacios para permitir pruebas en cualquier canal local.
@@ -127,7 +129,7 @@ Flujo probado:
 
 3. El bot muestra el contacto en mensaje ephemeral.
 4. Seleccionar `Agregar producto`.
-5. Elegir un producto mock, por ejemplo `Jersey sublimado`.
+5. Elegir un producto del catalogo, por ejemplo `Jersey sublimado`.
 6. Escribir cantidad y tier `D`, `C`, `B`, `A`, `S` o `SS` en el modal.
 7. Ver resumen y confirmar.
 8. El bot llama `N8N_CREATE_QUOTATION_WEBHOOK_URL`.

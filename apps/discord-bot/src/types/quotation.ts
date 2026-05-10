@@ -5,6 +5,7 @@ export type PriceTier = (typeof PRICE_TIERS)[number];
 export type CatalogItemType = "product" | "service";
 
 export type CatalogItem = {
+  allowedPriceTiers?: PriceTier[];
   id: string;
   name: string;
   type: CatalogItemType;
@@ -108,6 +109,16 @@ export type ContactLookupResponse =
       ok: false;
     };
 
+export type CatalogResponse =
+  | {
+      items: CatalogItem[];
+      ok: true;
+    }
+  | {
+      message?: string;
+      ok: false;
+    };
+
 export type CreateQuotationPayload = {
   command: "crear_cotizacion";
   customer: {
@@ -141,12 +152,3 @@ export type CreateQuotationResponse =
       message?: string;
       ok: false;
     };
-
-export const MOCK_CATALOG: CatalogItem[] = [
-  { id: "jersey-sublimado", name: "Jersey sublimado", type: "product" },
-  { id: "short-deportivo", name: "Short deportivo", type: "product" },
-  { id: "polo-sublimado", name: "Polo sublimado", type: "product" },
-  { id: "hoodie", name: "Hoodie", type: "product" },
-  { id: "servicio-diseno", name: "Servicio de diseno", type: "service" },
-  { id: "envio", name: "Envio", type: "service" }
-];

@@ -7,7 +7,7 @@ Estado operativo 2026-05-10:
 - El bot corre como servicio `axis-discord-bot` en Docker Compose.
 - Las sesiones del wizard se persisten en `axis-redis` por 30 minutos.
 - El comando `/crear_contacto` crea/upserta contactos via [[n8n]].
-- El comando `/crear_cotizacion` crea cotizaciones reales en [[SOT]] via [[n8n]].
+- El comando `/crear_cotizacion` lee catalogo desde [[SOT]] via [[n8n]] y crea cotizaciones reales.
 - Ultima validacion manual conocida: `Q-000005`.
 
 ## Canales sugeridos
@@ -60,6 +60,7 @@ Reglas:
 - La sesion temporal del wizard vive en Redis para sobrevivir reinicios del bot.
 - El usuario debe poder agregar, editar y eliminar items antes de confirmar.
 - El modal de item pide cantidad y tier de precio; no pide observaciones.
+- El selector de productos/servicios viene de `public.catalog_items`.
 
 ## Regla de integracion
 
@@ -76,7 +77,6 @@ Discord -> n8n -> SOT -> sync
 - Permisos por canal.
 - Roles autorizados para comandos criticos.
 - Formato final de respuestas de comandos.
-- Fuente final de productos/servicios para cotizaciones.
 - Fuente final de price tiers `D/C/B/A/S/SS`.
 - Si `/crear_contacto` reemplaza o queda como alias de `/crear_cliente`.
 - Si las sesiones deben pasar de Redis a Postgres cuando haya auditoria formal.

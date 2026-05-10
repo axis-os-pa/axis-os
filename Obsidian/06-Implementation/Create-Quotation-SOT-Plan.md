@@ -15,6 +15,7 @@ Estado actualizado 2026-05-10: implementado y validado contra Supabase local.
 - Prueba directa del webhook creo `Q-000001` en `quotations`, inserto item en `quotation_items` y registro evento `quotation.created`.
 - Validacion manual desde Discord creo `Q-000005` el 2026-05-10.
 - Validacion de idempotencia creo `Q-000006` y el reintento devolvio el mismo `quotation_id`.
+- Validacion de catalogo SOT creo `Q-000007`, usando el nombre oficial desde `public.catalog_items`.
 - El modal de item ya no incluye observaciones; ahora solicita cantidad y tier de precio juntos.
 
 ## Payload real recibido por n8n
@@ -62,9 +63,9 @@ El bot envia este contrato al confirmar el wizard:
 Notas:
 
 - `discord.guild_id` puede ser `null` si Discord no lo envia, aunque para guild commands debe existir.
-- `product_id` es mock local por ahora. Catalogo real: Pendiente por definir.
+- `product_id` debe existir activo en `public.catalog_items`.
 - `price_tier` permitido: `D`, `C`, `B`, `A`, `S`, `SS`.
-- El bot no envia precios todavia. Los precios deben resolverse en [[n8n]] o [[SOT]] segun catalogo final. Pendiente por definir.
+- El bot no envia precios todavia. Los precios deben resolverse en [[n8n]] o [[SOT]] cuando exista tabla de precios.
 - `notes` queda reservado en el contrato, pero el modal actual no pide observaciones del item.
 
 ## Flujo SOT-first esperado
@@ -83,6 +84,7 @@ Notas:
    - `name` presente.
    - `quantity` entero mayor que cero.
    - `price_tier` en `D`, `C`, `B`, `A`, `S`, `SS`.
+   - `product_id` existe en `public.catalog_items`, esta activo y permite el tier seleccionado.
 8. Crea `quotations`.
 9. Crea `quotation_items`.
 10. Registra `event_bus` con `quotation.created`.
@@ -169,7 +171,7 @@ Campos sugeridos:
 Notas:
 
 - La primera migracion real no guarda `unit_price` ni `line_total` todavia.
-- Los precios deben resolverse en una iteracion posterior cuando el catalogo final este definido.
+- Los precios deben resolverse en una iteracion posterior cuando exista tabla de precios por tier.
 
 ### event_bus
 
@@ -249,7 +251,6 @@ Regla:
 ## Pendiente por definir
 
 - Formato final de `quotation_number`.
-- Catalogo real de productos/servicios.
 - Resolucion final de precios por price tier.
 - Si `quotation_items` debe agregar `unit_price`, `line_total` o `metadata` en una migracion posterior.
 - Si Alegra debe recibir cotizacion desde este flujo MVP o en una fase posterior.

@@ -294,6 +294,37 @@ export const quotationItems = pgTable(
   ]
 );
 
+export const catalogItems = pgTable(
+  "catalog_items",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    type: text("type").notNull(),
+    active: boolean("active").default(true).notNull(),
+    sortOrder: integer("sort_order").default(100).notNull(),
+    allowedPriceTiers: text("allowed_price_tiers")
+      .array()
+      .default(sql`array['D', 'C', 'B', 'A', 'S', 'SS']`)
+      .notNull(),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().default(sql`'{}'::jsonb`).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true })
+  },
+  (table) => [
+    index("catalog_items_active_sort_idx").on(table.active, table.sortOrder, table.name),
+    check("catalog_items_id_not_blank", sql`length(trim(${table.id})) > 0`),
+    check("catalog_items_name_not_blank", sql`length(trim(${table.name})) > 0`),
+    check("catalog_items_type_check", sql`${table.type} in ('product', 'service')`),
+    check("catalog_items_allowed_price_tiers_not_empty", sql`array_length(${table.allowedPriceTiers}, 1) > 0`),
+    check(
+      "catalog_items_allowed_price_tiers_check",
+      sql`${table.allowedPriceTiers} <@ array['D', 'C', 'B', 'A', 'S', 'SS']`
+    ),
+    check("catalog_items_metadata_object", sql`jsonb_typeof(${table.metadata}) = 'object'`)
+  ]
+);
+
 export const invoices = pgTable(
   "invoices",
   {

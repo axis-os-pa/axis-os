@@ -14,6 +14,7 @@ Hub de base de datos y modelo SOT.
 ## Entidades existentes o planificadas
 
 - [[customers]]
+- [[catalog-items]]
 - [[orders]]
 - [[payments]]
 - [[invoices]]

@@ -144,6 +144,7 @@ Estado MVP actual:
 - Workflow exportado: `workflows/n8n/05_axis_create_quotation_sot.json`.
 - Prueba directa confirmada: respuesta `Q-000001` con insercion real en `quotations`, `quotation_items` y `event_bus`.
 - Idempotencia confirmada: repetir el mismo payload con la misma `idempotency_key` devolvio `Q-000006` y no creo una segunda cotizacion.
+- Validacion contra catalogo confirmada: `Q-000007` uso `public.catalog_items`; producto inexistente fue rechazado.
 
 Input real recibido desde el bot:
 
@@ -193,7 +194,7 @@ Validaciones:
 - Al menos un item.
 - Cada item tiene `type`, identificador, `name`, `quantity > 0` y `price_tier`.
 - `price_tier` permitido: `D`, `C`, `B`, `A`, `S`, `SS`.
-- Productos/servicios existen en catalogo. Fuente final: Pendiente por definir.
+- Productos/servicios existen activos en `public.catalog_items`.
 - Descuento permitido solo si la regla queda definida. Pendiente por definir.
 - Idempotency key no usada.
 

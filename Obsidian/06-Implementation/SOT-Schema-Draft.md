@@ -194,14 +194,41 @@ create table quotation_items (
 Relaciones:
 
 - Pertenece a `quotations`.
-- Puede mapearse a producto o servicio real cuando exista catalogo final.
+- `product_id` usa `catalog_items.id` para productos o servicios cotizables.
 
 External IDs necesarios:
 
 - `odoo_sale_order_line_id`
 - `alegra_item_id` si aplica.
-- Catalogo real de productos/servicios: Pendiente por definir.
 - `unit_price`, `line_total` y `metadata`: Pendiente para migracion posterior si se requieren.
+
+## catalog_items
+
+Implementacion real: `supabase/migrations/20260510010000_create_catalog_items.sql`.
+
+```sql
+create table catalog_items (
+  id text primary key,
+  name text not null,
+  type text not null,
+  active boolean not null default true,
+  sort_order integer not null default 100,
+  allowed_price_tiers text[] not null,
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz
+);
+```
+
+Relaciones:
+
+- Alimenta el selector de productos/servicios de [[Discord]] via [[n8n]].
+- Valida `quotation_items.product_id`, `type` y `price_tier`.
+
+Pendiente:
+
+- Tabla de precios por tier.
 
 ## invoices
 
