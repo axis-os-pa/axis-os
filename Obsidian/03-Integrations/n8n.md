@@ -2,6 +2,13 @@
 
 n8n es el intermediario, orquestador y validador de AXIS OS.
 
+Estado operativo local 2026-05-10:
+
+- Servicio Docker: `axis-n8n`.
+- DB SOT local: `supabase_db_axis-os:5432` dentro de Docker.
+- Credencial n8n esperada: `AXIS Local Supabase Postgres`.
+- `axis-postgres` no debe recibir nuevos writes.
+
 ## Rol
 
 - Recibe comandos y webhooks.
@@ -38,6 +45,17 @@ n8n es el intermediario, orquestador y validador de AXIS OS.
 - [[order-created-workflow]]
 - Webhook `axis-order-created`.
 - Slash command `/abono`.
+- `POST /webhook/discord/quotation-contact-lookup`
+- `POST /webhook/discord/create-contact`
+- `POST /webhook/discord/create-quotation`
+
+## Validacion local
+
+```powershell
+.\scripts\smoke-axis-local.ps1
+```
+
+La prueba debe confirmar que `axis-n8n` alcanza `supabase_db_axis-os:5432` y listar las ultimas `quotations` desde Supabase local.
 
 ## Pendiente por definir
 

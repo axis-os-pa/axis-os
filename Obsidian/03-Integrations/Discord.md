@@ -2,6 +2,13 @@
 
 Discord funciona como oficina virtual y canal de comandos rapidos.
 
+Estado operativo 2026-05-10:
+
+- El bot corre como servicio `axis-discord-bot` en Docker Compose.
+- El comando `/crear_contacto` crea/upserta contactos via [[n8n]].
+- El comando `/crear_cotizacion` crea cotizaciones reales en [[SOT]] via [[n8n]].
+- Ultima validacion manual conocida: `Q-000005`.
+
 ## Canales sugeridos
 
 - `#axis-bot-test`: canal de pruebas del bot.
@@ -48,9 +55,11 @@ Reglas:
 - El bot no crea cotizaciones directamente en [[Odoo]] ni [[Alegra]].
 - El bot solo guia al usuario y envia el payload final a [[n8n]].
 - [[n8n]] valida y escribe primero en [[SOT]].
+- Para desarrollo local persistente, levantar con `docker compose up -d n8n discord-bot`.
 - La sesion temporal del wizard puede vivir en memoria para MVP.
 - A futuro, la sesion temporal debe vivir en Redis o Postgres.
 - El usuario debe poder agregar, editar y eliminar items antes de confirmar.
+- El modal de item pide cantidad y tier de precio; no pide observaciones.
 
 ## Regla de integracion
 
@@ -70,6 +79,7 @@ Discord -> n8n -> SOT -> sync
 - Fuente final de productos/servicios para cotizaciones.
 - Fuente final de price tiers `D/C/B/A/S/SS`.
 - Si `/crear_contacto` reemplaza o queda como alias de `/crear_cliente`.
+- Persistencia de sesiones en Redis o Postgres para sobrevivir reinicios del bot.
 
 ## Relacionado
 

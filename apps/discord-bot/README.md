@@ -24,12 +24,11 @@ Flujo:
 1. Busca contacto en n8n.
 2. Muestra datos del cliente en mensaje ephemeral.
 3. Permite agregar productos o servicios desde catalogo mock.
-4. Pide cantidad y observaciones en modal.
-5. Pide tier `D`, `C`, `B`, `A`, `S` o `SS`.
-6. Permite agregar varios items.
-7. Permite eliminar items.
-8. Muestra resumen.
-9. Confirma y envia payload final a n8n.
+4. Pide cantidad y tier `D`, `C`, `B`, `A`, `S` o `SS` en el mismo modal.
+5. Permite agregar varios items.
+6. Permite eliminar items.
+7. Muestra resumen.
+8. Confirma y envia payload final a n8n.
 
 ## Catalogo mock MVP
 
@@ -56,6 +55,7 @@ DISCORD_QUOTATIONS_CHANNEL_ID=
 DISCORD_LOGS_CHANNEL_ID=
 
 N8N_QUOTATION_CONTACT_LOOKUP_WEBHOOK_URL=http://127.0.0.1:5678/webhook/discord/quotation-contact-lookup
+N8N_CREATE_CONTACT_WEBHOOK_URL=http://127.0.0.1:5678/webhook/discord/create-contact
 N8N_CREATE_QUOTATION_WEBHOOK_URL=http://127.0.0.1:5678/webhook/discord/create-quotation
 N8N_WEBHOOK_TIMEOUT_MS=5000
 DEBUG_N8N_RESPONSES=false
@@ -72,6 +72,19 @@ pnpm.cmd run deploy
 pnpm.cmd run dev
 ```
 
+## Uso con Docker Compose
+
+El bot debe correr como servicio persistente para evitar que Discord responda
+`The application did not respond` cuando el proceso local no esta levantado.
+
+```powershell
+docker compose up -d n8n discord-bot
+docker logs axis-discord-bot --tail 80
+```
+
+Dentro de Docker, el bot usa los webhooks `http://n8n:5678/...`; desde Windows
+pueden seguir usandose `http://127.0.0.1:5678/...`.
+
 ## Prueba real del MVP
 
 Prerrequisitos:
@@ -81,6 +94,7 @@ Prerrequisitos:
 - Guild commands desplegados con `pnpm.cmd run deploy`.
 - n8n corriendo con estos webhooks activos:
   - `N8N_QUOTATION_CONTACT_LOOKUP_WEBHOOK_URL`
+  - `N8N_CREATE_CONTACT_WEBHOOK_URL`
   - `N8N_CREATE_QUOTATION_WEBHOOK_URL`
 - Canal de prueba `#axis-bot-test` configurado en `DISCORD_TEST_CHANNEL_ID`, o canales vacios para permitir pruebas en cualquier canal local.
 
@@ -109,14 +123,13 @@ Flujo probado:
 3. El bot muestra el contacto en mensaje ephemeral.
 4. Seleccionar `Agregar producto`.
 5. Elegir un producto mock, por ejemplo `Jersey sublimado`.
-6. Escribir cantidad en el modal.
-7. Seleccionar tier `D`, `C`, `B`, `A`, `S` o `SS`.
-8. Ver resumen y confirmar.
-9. El bot llama `N8N_CREATE_QUOTATION_WEBHOOK_URL`.
-10. Resultado actual mock esperado:
+6. Escribir cantidad y tier `D`, `C`, `B`, `A`, `S` o `SS` en el modal.
+7. Ver resumen y confirmar.
+8. El bot llama `N8N_CREATE_QUOTATION_WEBHOOK_URL`.
+9. Resultado real esperado:
 
 ```text
-Cotizacion creada: Q-MOCK-0001
+Cotizacion creada: Q-000005
 ```
 
 ## Sesiones

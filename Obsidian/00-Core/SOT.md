@@ -2,7 +2,13 @@
 
 SOT significa Source of Truth.
 
-En AXIS OS, el SOT es Supabase/Postgres. Es la base autoritativa donde viven los datos que definen la realidad del sistema antes de sincronizar o ejecutar acciones en otras plataformas.
+En AXIS OS local, el SOT oficial es Supabase local sobre Postgres. Es la base autoritativa donde viven los datos que definen la realidad del sistema antes de sincronizar o ejecutar acciones en otras plataformas.
+
+Conexion oficial de desarrollo:
+
+- Windows/host: `postgresql://postgres:postgres@127.0.0.1:54322/postgres`
+- Docker: `postgresql://postgres:postgres@supabase_db_axis-os:5432/postgres`
+- `axis-postgres` queda como legacy y no debe usarse para nuevos writes.
 
 ## Por que Supabase/Postgres manda
 
@@ -45,6 +51,7 @@ En AXIS OS, el SOT es Supabase/Postgres. Es la base autoritativa donde viven los
 - Ninguna plataforma externa debe ser la fuente de verdad final.
 - Todo cambio externo debe convertirse primero en evento o comando validable.
 - [[n8n]] valida cambios externos antes de escribirlos en Supabase/Postgres.
+- En desarrollo local, [[n8n]] escribe en `supabase_db_axis-os`, no en `axis-postgres`.
 - Si un webhook externo contradice el SOT, el cambio queda pendiente para revision o manejo de error.
 - Las sincronizaciones deben usar [[idempotency-keys]] para evitar duplicados.
 - Las entidades criticas deben usar [[entity-versioning]] para evitar overwrites peligrosos.
@@ -72,6 +79,7 @@ Si no es valido:
 - Politica final de RLS y permisos por rol.
 - Estrategia final de backup y restauracion.
 - Retencion de eventos y versiones historicas.
+- Decision final de archivo o migracion para datos legacy en `axis-postgres`.
 
 ## Relacionado
 

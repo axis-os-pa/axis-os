@@ -12,7 +12,7 @@ Start order:
 
 ```powershell
 supabase start
-docker compose up -d redis n8n
+docker compose up -d redis n8n discord-bot
 ```
 
 `axis-n8n` is attached to the external Docker network `supabase_network_axis-os`
@@ -117,3 +117,22 @@ psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" `
 ```
 
 Odoo and Alegra stay disconnected for this step.
+
+## Operational Smoke Test
+
+Use the smoke test after changing Docker, n8n, Supabase migrations, or the
+Discord bot:
+
+```powershell
+.\scripts\smoke-axis-local.ps1
+```
+
+The script verifies:
+
+- `supabase_db_axis-os`, `axis-n8n`, and `axis-discord-bot` are running.
+- `axis-n8n` can reach `supabase_db_axis-os:5432` inside Docker.
+- Supabase local can return the latest `quotations`.
+
+Last manual end-to-end validation:
+
+- `Q-000005` created from Discord on 2026-05-10.

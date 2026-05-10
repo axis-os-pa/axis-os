@@ -25,6 +25,20 @@ services:
       - default
       - supabase-local
 
+  discord-bot:
+    build:
+      context: ./apps/discord-bot
+    container_name: axis-discord-bot
+    restart: unless-stopped
+    env_file:
+      - ./apps/discord-bot/.env
+    environment:
+      - N8N_QUOTATION_CONTACT_LOOKUP_WEBHOOK_URL=http://n8n:5678/webhook/discord/quotation-contact-lookup
+      - N8N_CREATE_CONTACT_WEBHOOK_URL=http://n8n:5678/webhook/discord/create-contact
+      - N8N_CREATE_QUOTATION_WEBHOOK_URL=http://n8n:5678/webhook/discord/create-quotation
+    depends_on:
+      - n8n
+
   axis-web:
     image: node:20
     container_name: axis-web

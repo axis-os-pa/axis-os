@@ -2,16 +2,19 @@
 
 Plan para convertir el webhook `N8N_CREATE_QUOTATION_WEBHOOK_URL` de respuesta mock a insercion real SOT-first.
 
+Estado actualizado 2026-05-10: implementado y validado contra Supabase local.
+
 ## Estado actual probado
 
 - Wizard `/crear_cotizacion` probado correctamente desde [[Discord]].
-- Lookup de contacto funcionando via `POST /webhook/discord/quotation-contact-lookup`.
+- Lookup de contacto funcionando via `POST /webhook/discord/quotation-contact-lookup` contra Supabase local.
 - El bot interpreta la respuesta directa de lookup con `exists = true` y `customer`.
-- Create quotation mock funcionando via `POST /webhook/discord/create-quotation`.
-- El webhook create-quotation recibe el payload final del wizard y hoy puede responder `Q-MOCK-0001`.
-- Primera migracion SQL real creada en `sql/001_initial_quotations.sql`.
+- Create quotation funcionando via `POST /webhook/discord/create-quotation`.
+- El webhook create-quotation recibe el payload final del wizard y crea `quotations`, `quotation_items` y `event_bus`.
 - Workflow n8n create-quotation conectado a Supabase local y exportado en `workflows/n8n/05_axis_create_quotation_sot.json`.
 - Prueba directa del webhook creo `Q-000001` en `quotations`, inserto item en `quotation_items` y registro evento `quotation.created`.
+- Validacion manual desde Discord creo `Q-000005` el 2026-05-10.
+- El modal de item ya no incluye observaciones; ahora solicita cantidad y tier de precio juntos.
 
 ## Payload real recibido por n8n
 
@@ -46,7 +49,7 @@ El bot envia este contrato al confirmar el wizard:
         "name": "Servicio de diseno",
         "quantity": 1,
         "price_tier": "D",
-        "notes": "Ajuste de arte base"
+        "notes": ""
       }
     ],
     "notes": ""
@@ -60,6 +63,7 @@ Notas:
 - `product_id` es mock local por ahora. Catalogo real: Pendiente por definir.
 - `price_tier` permitido: `D`, `C`, `B`, `A`, `S`, `SS`.
 - El bot no envia precios todavia. Los precios deben resolverse en [[n8n]] o [[SOT]] segun catalogo final. Pendiente por definir.
+- `notes` queda reservado en el contrato, pero el modal actual no pide observaciones del item.
 
 ## Flujo SOT-first esperado
 
