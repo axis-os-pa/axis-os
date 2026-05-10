@@ -79,6 +79,7 @@ Discord -> n8n -> SOT -> sync
 - Roles autorizados para comandos criticos.
 - Formato final de respuestas de comandos.
 - Fuente de price tiers `D/C/B/A/S/SS`: `public.catalog_item_prices` por prenda/tier en Supabase local.
+- Recomendacion operativa de tiers por cantidad: `D` 1 prenda, `C` 6-11 prendas, `B` 12-50 prendas, `A` 50-199 prendas, `S` revendedor o 200+ prendas, `SS` gratis/donacion/cortesia.
 - Si `/crear_contacto` reemplaza o queda como alias de `/crear_cliente`.
 - Si las sesiones deben pasar de Redis a Postgres cuando haya auditoria formal.
 
