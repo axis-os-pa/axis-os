@@ -27,7 +27,14 @@
 - `price_tier` solo permite `D`, `C`, `B`, `A`, `S`, `SS`.
 - `unit_price` no puede ser negativo.
 - `create-quotation` rechaza items sin precio activo.
-- Precios MVP actuales son semillas planas con `metadata.requires_review = true`.
+- Las semillas MVP iniciales se cargaron con `metadata.requires_review = true`; los precios reales deben quedar en `false`.
+
+## Ajuste fiscal aplicado 2026-05-10
+
+- Las prendas cargadas desde CSV aproximado con ITBMS se convirtieron a precio real con: `precio_sin_itbms = round(precio_con_itbms / 1.07, 2)`.
+- `servicio-diseno` se fijo sin ITBMS en `9.35` para `S/A/B/C/D` y `0` para `SS`.
+- `envio` se fijo sin ITBMS en `1.87` para `S/A/B`, `3.74` para `C`, `4.67` para `D` y `0` para `SS`.
+- Script de referencia: `supabase/snippets/20260510_apply_no_itbms_real_prices.sql`.
 
 ## Relacionado
 
