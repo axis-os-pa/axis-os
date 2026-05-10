@@ -477,9 +477,9 @@ export async function handleCrearCotizacionInteraction(interaction: Interaction,
       const priceTier = new TextInputBuilder()
         .setCustomId("price_tier")
         .setLabel("Tier de precio")
-        .setMaxLength(2)
+        .setMaxLength(16)
         .setMinLength(1)
-        .setPlaceholder("Opciones: D, C, B, A, S o SS")
+        .setPlaceholder("D/C/B/A/S/SS o alias (revendedor, cortesia)")
         .setRequired(true)
         .setStyle(TextInputStyle.Short);
 
