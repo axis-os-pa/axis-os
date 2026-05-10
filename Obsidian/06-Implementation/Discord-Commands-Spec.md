@@ -168,6 +168,7 @@ Reglas:
 - Catalogo final de productos/servicios: `public.catalog_items` en Supabase local.
 - Fuente final de price tiers `D/C/B/A/S/SS`: `public.catalog_item_prices` por prenda/tier.
 - Recomendacion de uso por cantidad: `D` 1, `C` 6-11, `B` 12-50, `A` 50-199, `S` revendedor o 200+, `SS` gratis/donacion/cortesia.
+- Alias permitidos en modal para mejorar captura: `revendedor` -> `S`; `cortesia`, `donacion`, `gratis` -> `SS`.
 - Reglas de descuento: Pendiente por definir.
 
 Payload final hacia [[n8n]]:

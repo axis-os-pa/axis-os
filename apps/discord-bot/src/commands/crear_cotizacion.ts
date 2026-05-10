@@ -55,6 +55,28 @@ function quantityTierRecommendation(tier: (typeof PRICE_TIERS)[number]) {
   return "Tier SS recomendado para gratis, donacion o cortesia.";
 }
 
+function normalizeTierInput(rawTier: string): (typeof PRICE_TIERS)[number] | undefined {
+  const normalized = rawTier
+    .trim()
+    .toUpperCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+  const aliases: Record<string, (typeof PRICE_TIERS)[number]> = {
+    REVENDEDOR: "S",
+    RESELLER: "S",
+    CORTESIA: "SS",
+    DONACION: "SS",
+    GRATIS: "SS"
+  };
+
+  if (PRICE_TIERS.includes(normalized as (typeof PRICE_TIERS)[number])) {
+    return normalized as (typeof PRICE_TIERS)[number];
+  }
+
+  return aliases[normalized];
+}
+
 function quantityTierWarning(item: { priceTier: (typeof PRICE_TIERS)[number]; quantity: number; type: "product" | "service" }) {
   if (item.type !== "product") return undefined;
 
@@ -486,7 +508,8 @@ export async function handleCrearCotizacionInteraction(interaction: Interaction,
     const [, productId] = parsed.parts;
     const item = await findCatalogItem(config, productId);
     const quantity = Number(interaction.fields.getTextInputValue("quantity"));
-    const priceTier = interaction.fields.getTextInputValue("price_tier").trim().toUpperCase();
+    const rawPriceTier = interaction.fields.getTextInputValue("price_tier");
+    const priceTier = normalizeTierInput(rawPriceTier);
 
     if (!item || !Number.isInteger(quantity) || quantity <= 0) {
       await interaction.reply({ content: "La cantidad debe ser un numero entero mayor que cero.", ephemeral: true });
@@ -495,22 +518,26 @@ export async function handleCrearCotizacionInteraction(interaction: Interaction,
 
     const allowedPriceTiers = item?.allowedPriceTiers?.length ? item.allowedPriceTiers : PRICE_TIERS;
 
-    if (!allowedPriceTiers.includes(priceTier as (typeof PRICE_TIERS)[number])) {
-      await interaction.reply({ content: "Tier invalido. Opciones: D, C, B, A, S o SS.", ephemeral: true });
+    if (!priceTier || !allowedPriceTiers.includes(priceTier)) {
+      const invalid = rawPriceTier.trim() || "(vacio)";
+      await interaction.reply({
+        content: `Tier invalido: \"${invalid}\". Opciones: D, C, B, A, S o SS.`,
+        ephemeral: true
+      });
       return true;
     }
 
     await addQuotationItem(sessionId, {
       name: item.name,
       notes: "",
-      priceTier: priceTier as (typeof PRICE_TIERS)[number],
+      priceTier,
       productId,
       quantity,
       type: item.type
     });
 
     const warning = quantityTierWarning({
-      priceTier: priceTier as (typeof PRICE_TIERS)[number],
+      priceTier,
       quantity,
       type: item.type
     });

@@ -29,10 +29,11 @@ Flujo:
 3. Permite agregar productos o servicios desde catalogo SOT via n8n.
 4. Pide cantidad y tier `D`, `C`, `B`, `A`, `S` o `SS` en el mismo modal.
 5. Si el tier no coincide con el rango recomendado por cantidad, muestra aviso sin bloquear.
-6. Permite agregar varios items.
-7. Permite eliminar items.
-8. Muestra resumen.
-9. Confirma y envia payload final a n8n.
+6. Acepta alias de tier en el modal: `revendedor` -> `S`; `cortesia`, `donacion` o `gratis` -> `SS`.
+7. Permite agregar varios items.
+8. Permite eliminar items.
+9. Muestra resumen.
+10. Confirma y envia payload final a n8n.
 
 ## Catalogo SOT MVP
 
