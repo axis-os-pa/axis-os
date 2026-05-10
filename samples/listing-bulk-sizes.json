@@ -1,0 +1,17 @@
+{
+  "listing_type": "bulk_sizes",
+  "items": [
+    {
+      "size": "M",
+      "qty": 10
+    },
+    {
+      "size": "L",
+      "qty": 8
+    },
+    {
+      "size": "XL",
+      "qty": 5
+    }
+  ]
+}

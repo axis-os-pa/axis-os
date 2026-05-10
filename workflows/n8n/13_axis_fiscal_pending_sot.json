@@ -1,0 +1,91 @@
+[
+  {
+    "id": "AXISFiscalPending01",
+    "name": "AXIS - Discord - Fiscal Pending",
+    "active": true,
+    "nodes": [
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "discord/fiscal-pending",
+          "responseMode": "responseNode",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.1,
+        "position": [
+          0,
+          0
+        ],
+        "id": "df8ac05a-f1f8-4e2c-8faf-15e653738ae9",
+        "name": "Webhook",
+        "webhookId": "cd2f220b-32c0-49a3-b867-a595b05af56a"
+      },
+      {
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "WITH pending_design_deposit AS (\n  SELECT\n    'facturar_deposito_fiscal_dgi'::text AS kind,\n    q.quotation_number AS reference,\n    c.customer_name,\n    10.00::numeric(12,2) AS amount,\n    'Facturar deposito de diseno fiscalmente para DGI en Odoo/Alegra.'::text AS note,\n    q.created_at\n  FROM public.quotations q\n  JOIN public.customers c ON c.id = q.customer_id\n  WHERE lower(trim(q.status)) = 'invoiced'\n    AND coalesce((q.metadata->>'design_deposit_fiscalized')::boolean, false) = false\n),\npending_advance_alegra AS (\n  SELECT\n    'registrar_anticipo_alegra'::text AS kind,\n    i.invoice_number AS reference,\n    c.customer_name,\n    greatest(i.total - i.balance, 0)::numeric(12,2) AS amount,\n    'Registrar anticipo/pago parcial en Alegra.'::text AS note,\n    i.created_at\n  FROM public.invoices i\n  JOIN public.customers c ON c.id = i.customer_id\n  WHERE lower(trim(i.status)) in ('active', 'partially_paid')\n    AND i.balance < i.total\n    AND coalesce((i.metadata->>'alegra_advance_registered')::boolean, false) = false\n),\npending_cancel_for_final AS (\n  SELECT\n    'cancelar_factura_para_emitir_final'::text AS kind,\n    i.invoice_number AS reference,\n    c.customer_name,\n    i.balance::numeric(12,2) AS amount,\n    'Cancelar factura temporal para emitir factura final (reconocer $10 deposito diseno).'::text AS note,\n    i.created_at\n  FROM public.invoices i\n  JOIN public.customers c ON c.id = i.customer_id\n  WHERE lower(trim(i.status)) in ('active', 'partially_paid')\n    AND coalesce((i.metadata->>'requires_final_invoice')::boolean, false) = true\n)\nSELECT\n  true AS ok,\n  null::text AS code,\n  'Listado de operaciones fiscales pendientes (ejecutar en Odoo/Alegra).'::text AS message,\n  coalesce(\n    (\n      SELECT jsonb_agg(\n        jsonb_build_object(\n          'kind', p.kind,\n          'reference', p.reference,\n          'customer_name', p.customer_name,\n          'amount', p.amount,\n          'note', p.note\n        ) ORDER BY p.created_at DESC\n      )\n      FROM (\n        SELECT * FROM pending_design_deposit\n        UNION ALL\n        SELECT * FROM pending_advance_alegra\n        UNION ALL\n        SELECT * FROM pending_cancel_for_final\n      ) p\n    ),\n    '[]'::jsonb\n  ) AS rows;"
+        },
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 2.6,
+        "position": [
+          260,
+          0
+        ],
+        "id": "4af196a5-c6e4-40fd-b7e0-8f514f4fecc6",
+        "name": "Compute fiscal pending",
+        "credentials": {
+          "postgres": {
+            "id": "AXISLOCALPG01",
+            "name": "AXIS Local Supabase Postgres"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "={{ JSON.stringify($json) }}",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5,
+        "position": [
+          510,
+          0
+        ],
+        "id": "c0084b0e-cece-4f11-9c95-4bc92ec2a7f0",
+        "name": "Respond"
+      }
+    ],
+    "connections": {
+      "Webhook": {
+        "main": [
+          [
+            {
+              "node": "Compute fiscal pending",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Compute fiscal pending": {
+        "main": [
+          [
+            {
+              "node": "Respond",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "binaryMode": "separate"
+    },
+    "pinData": {},
+    "tags": []
+  }
+]

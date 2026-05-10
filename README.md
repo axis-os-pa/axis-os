@@ -1,1 +1,10 @@
-# axis-os
+﻿# AXIS OS
+
+AXIS OS usa Supabase local como Source of Truth oficial para desarrollo.
+
+- Supabase DB desde Windows: `postgresql://postgres:postgres@127.0.0.1:54322/postgres`
+- Supabase DB desde Docker: `supabase_db_axis-os:5432`
+- n8n debe escribir primero en Supabase local.
+- `axis-postgres` queda solo como base legacy para consulta/migracion temporal.
+
+Ver [Local Supabase SOT](docs/local-supabase-sot.md).

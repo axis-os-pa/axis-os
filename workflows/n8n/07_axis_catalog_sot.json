@@ -1,0 +1,94 @@
+[
+  {
+    "id": "AXISCatalog01",
+    "name": "AXIS - Discord - Catalog Lookup",
+    "active": true,
+    "nodes": [
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "discord/catalog",
+          "responseMode": "responseNode",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.1,
+        "position": [
+          0,
+          0
+        ],
+        "id": "f7bc3998-4bb9-44c7-a7f6-daa944b0dc38",
+        "name": "Webhook",
+        "webhookId": "e41c89a0-c45a-410f-a975-bbce9b7c0f54"
+      },
+      {
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "SELECT\n  true AS ok,\n  coalesce(\n    jsonb_agg(\n      jsonb_build_object(\n        'id', id,\n        'name', name,\n        'type', type,\n        'allowed_price_tiers', allowed_price_tiers\n      )\n      ORDER BY sort_order, name\n    ) FILTER (WHERE id IS NOT NULL),\n    '[]'::jsonb\n  ) AS items\nFROM public.catalog_items\nWHERE active = true\n  AND deleted_at IS NULL;",
+          "options": {
+            "queryBatching": "single"
+          }
+        },
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 2.6,
+        "position": [
+          280,
+          0
+        ],
+        "id": "31716542-b8bd-4f6d-86f6-fb907eeac344",
+        "name": "Read catalog from SOT",
+        "credentials": {
+          "postgres": {
+            "id": "AXISLOCALPG01",
+            "name": "AXIS Local Supabase Postgres"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "={{ JSON.stringify($json) }}",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5,
+        "position": [
+          560,
+          0
+        ],
+        "id": "4a4d6325-2f76-4f46-a9c8-380d0369c331",
+        "name": "Respond to Webhook"
+      }
+    ],
+    "connections": {
+      "Webhook": {
+        "main": [
+          [
+            {
+              "node": "Read catalog from SOT",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Read catalog from SOT": {
+        "main": [
+          [
+            {
+              "node": "Respond to Webhook",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "binaryMode": "separate"
+    },
+    "pinData": {},
+    "tags": []
+  }
+]

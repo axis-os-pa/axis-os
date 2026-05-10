@@ -1,0 +1,118 @@
+[
+  {
+    "id": "AXISOrderQueries01",
+    "name": "AXIS - Discord - Order Queries",
+    "active": true,
+    "nodes": [
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "discord/order-query",
+          "responseMode": "responseNode",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.1,
+        "position": [
+          0,
+          0
+        ],
+        "id": "f463e2cb-b84f-48f3-8205-4f49403558d7",
+        "name": "Webhook",
+        "webhookId": "a4bb7f8d-7c8e-47a0-b727-a44e4b87ff44"
+      },
+      {
+        "parameters": {
+          "jsCode": "const payload = $json.body ?? $json;\nconst payloadJson = JSON.stringify(payload);\nreturn [{ json: { payload, payload_base64: Buffer.from(payloadJson, 'utf8').toString('base64') } }];"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          240,
+          0
+        ],
+        "id": "2a0d0c85-9e67-4db3-97cf-7f053f964f03",
+        "name": "Prepare payload"
+      },
+      {
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "WITH input AS (\n  SELECT convert_from(decode('{{ $json.payload_base64 }}', 'base64'), 'UTF8')::jsonb AS payload\n),\nnormalized AS (\n  SELECT lower(trim(coalesce(payload->>'command', ''))) AS command\n  FROM input\n),\norders_with_invoice AS (\n  SELECT\n    o.id,\n    o.order_number,\n    o.status,\n    o.desired_delivery_date,\n    c.customer_name,\n    inv.invoice_number\n  FROM public.orders o\n  JOIN public.customers c ON c.id = o.customer_id\n  LEFT JOIN LATERAL (\n    SELECT i.invoice_number\n    FROM public.invoices i\n    LEFT JOIN public.invoice_orders io ON io.invoice_id = i.id\n    WHERE io.order_id = o.id OR i.order_id = o.id\n    ORDER BY i.updated_at DESC NULLS LAST, i.created_at DESC\n    LIMIT 1\n  ) inv ON true\n)\nSELECT\n  CASE\n    WHEN n.command IN ('pendientes', 'entregas_hoy', 'entregas_manana', 'atrasados', 'urgentes') THEN true\n    ELSE false\n  END AS ok,\n  CASE\n    WHEN n.command IN ('pendientes', 'entregas_hoy', 'entregas_manana', 'atrasados', 'urgentes') THEN null\n    ELSE 'VALIDATION_ERROR'\n  END AS code,\n  CASE\n    WHEN n.command IN ('pendientes', 'entregas_hoy', 'entregas_manana', 'atrasados', 'urgentes') THEN 'Consulta ejecutada.'\n    ELSE 'Comando de consulta no soportado.'\n  END AS message,\n  coalesce(\n    (\n      SELECT jsonb_agg(\n        jsonb_build_object(\n          'order_id', o.id,\n          'order_number', o.order_number,\n          'status', o.status,\n          'customer_name', o.customer_name,\n          'invoice_number', o.invoice_number,\n          'desired_delivery_date', o.desired_delivery_date\n        ) ORDER BY o.desired_delivery_date NULLS LAST, o.order_number\n      )\n      FROM (\n        SELECT *\n        FROM orders_with_invoice o\n        CROSS JOIN normalized n2\n        WHERE (\n          n2.command = 'pendientes'\n          AND o.status NOT IN ('entregada', 'completada', 'cancelada')\n        ) OR (\n          n2.command = 'entregas_hoy'\n          AND o.desired_delivery_date = current_date\n          AND o.status NOT IN ('entregada', 'completada', 'cancelada')\n        ) OR (\n          n2.command = 'entregas_manana'\n          AND o.desired_delivery_date = current_date + 1\n          AND o.status NOT IN ('entregada', 'completada', 'cancelada')\n        ) OR (\n          n2.command = 'atrasados'\n          AND o.desired_delivery_date < current_date\n          AND o.status NOT IN ('entregada', 'completada', 'cancelada')\n        ) OR (\n          n2.command = 'urgentes'\n          AND o.desired_delivery_date BETWEEN current_date AND current_date + 1\n          AND o.status NOT IN ('entregada', 'completada', 'cancelada')\n        )\n        ORDER BY o.desired_delivery_date NULLS LAST, o.order_number\n        LIMIT 50\n      ) o\n    ),\n    '[]'::jsonb\n  ) AS rows\nFROM normalized n;",
+          "options": {
+            "queryBatching": "single"
+          }
+        },
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 2.6,
+        "position": [
+          520,
+          0
+        ],
+        "id": "d04f1507-1e6f-4de6-bca4-ddfbf10a930b",
+        "name": "Run order query",
+        "credentials": {
+          "postgres": {
+            "id": "AXISLOCALPG01",
+            "name": "AXIS Local Supabase Postgres"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "={{ JSON.stringify($json) }}",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5,
+        "position": [
+          770,
+          0
+        ],
+        "id": "aa27154f-471f-4a70-8f1a-e53b871559cc",
+        "name": "Respond"
+      }
+    ],
+    "connections": {
+      "Webhook": {
+        "main": [
+          [
+            {
+              "node": "Prepare payload",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Prepare payload": {
+        "main": [
+          [
+            {
+              "node": "Run order query",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Run order query": {
+        "main": [
+          [
+            {
+              "node": "Respond",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "binaryMode": "separate"
+    },
+    "pinData": {},
+    "tags": []
+  }
+]

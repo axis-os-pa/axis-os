@@ -1,0 +1,84 @@
+[
+  {
+    "id": "AXISDCCommand01",
+    "name": "04_axis_discord_command_router",
+    "active": true,
+    "nodes": [
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "axis-discord-command",
+          "responseMode": "responseNode",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.1,
+        "position": [
+          0,
+          0
+        ],
+        "id": "4fe968d8-bf02-4f6f-a80e-b7dd0c5a6bb6",
+        "name": "Webhook - Discord command",
+        "webhookId": "d827f461-a3db-4c9c-88f1-e07223d9eae5"
+      },
+      {
+        "parameters": {
+          "jsCode": "const input = $json.body ?? $json;\nconst writeEventMap = {\n  crear_cliente: 'customer.created',\n  crear_orden: 'order.created',\n  abono: 'payment.received',\n  aprobado: 'design.approved',\n  ordenok: 'order.production_ready',\n  completo: 'order.ready_for_delivery',\n  impreso: 'order.printed',\n  pasarcostura: 'order.sewing',\n  enviado: 'delivery.sent',\n  entregado: 'delivery.delivered',\n};\n\nconst queryCommands = new Set(['estado_orden', 'entregas_hoy', 'entregas_manana', 'pendientes']);\nconst command = String(input.command ?? '').trim();\n\nif (!command || (!writeEventMap[command] && !queryCommands.has(command))) {\n  return [{ json: { ok: false, message: 'Comando AXIS no soportado por n8n.', statusCode: 400 } }];\n}\n\nconst eventType = writeEventMap[command] ?? null;\nconst shouldWriteSot = Boolean(eventType);\n\nreturn [\n  {\n    json: {\n      ok: true,\n      command,\n      eventType,\n      shouldWriteSot,\n      requestId: input.interactionId ?? null,\n      message: shouldWriteSot\n        ? `AXIS recibio /${command}; pendiente escritura SOT controlada por n8n.`\n        : `AXIS recibio /${command}; consulta pendiente por conectar al SOT.`,\n      payload: input,\n    },\n  },\n];"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          240,
+          0
+        ],
+        "id": "9bbd152d-27c6-4d32-9d10-e75c60896423",
+        "name": "Validate and map command"
+      },
+      {
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "={{ JSON.stringify($json) }}",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5,
+        "position": [
+          480,
+          0
+        ],
+        "id": "d563e176-35ea-4df0-bde8-7c13851f6f0b",
+        "name": "Respond to Discord bot"
+      }
+    ],
+    "connections": {
+      "Webhook - Discord command": {
+        "main": [
+          [
+            {
+              "node": "Validate and map command",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Validate and map command": {
+        "main": [
+          [
+            {
+              "node": "Respond to Discord bot",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "binaryMode": "separate"
+    },
+    "pinData": {},
+    "tags": []
+  }
+]
