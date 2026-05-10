@@ -11,6 +11,7 @@ export type BotConfig = {
   n8nCreateQuotationWebhookUrl: string;
   n8nQuotationContactLookupWebhookUrl: string;
   n8nWebhookTimeoutMs: number;
+  redisUrl?: string;
 };
 
 function requiredEnv(name: string): string {
@@ -52,6 +53,7 @@ export function loadConfig(): BotConfig {
     n8nQuotationContactLookupWebhookUrl:
       optionalEnv("N8N_QUOTATION_CONTACT_LOOKUP_WEBHOOK_URL") ??
       "http://127.0.0.1:5678/webhook/discord/quotation-contact-lookup",
-    n8nWebhookTimeoutMs: parseTimeout(process.env.N8N_WEBHOOK_TIMEOUT_MS)
+    n8nWebhookTimeoutMs: parseTimeout(process.env.N8N_WEBHOOK_TIMEOUT_MS),
+    redisUrl: optionalEnv("REDIS_URL")
   };
 }

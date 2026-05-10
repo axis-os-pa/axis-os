@@ -8,6 +8,7 @@ Estado operativo local 2026-05-10:
 - DB SOT local: `supabase_db_axis-os:5432` dentro de Docker.
 - Credencial n8n esperada: `AXIS Local Supabase Postgres`.
 - `axis-postgres` no debe recibir nuevos writes.
+- `axis-redis` guarda sesiones temporales del bot, no datos SOT.
 
 ## Rol
 

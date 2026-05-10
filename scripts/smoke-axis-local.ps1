@@ -18,10 +18,21 @@ function Assert-ContainerRunning {
 Assert-ContainerRunning "supabase_db_axis-os"
 Assert-ContainerRunning "axis-n8n"
 Assert-ContainerRunning "axis-discord-bot"
+Assert-ContainerRunning "axis-redis"
+
+docker exec axis-redis redis-cli ping
+if ($LASTEXITCODE -ne 0) {
+  throw "Redis is not responding to PING."
+}
 
 docker exec axis-n8n node -e "const net=require('net');const timeout=Number(process.argv[1]);const s=net.createConnection(5432,'supabase_db_axis-os');s.setTimeout(timeout);s.on('connect',()=>{console.log('[ok] axis-n8n can reach supabase_db_axis-os:5432');s.end();});s.on('error',e=>{console.error(e.message);process.exit(1)});s.on('timeout',()=>{console.error('timeout');process.exit(1)});" $TcpTimeoutMs
 if ($LASTEXITCODE -ne 0) {
   throw "n8n cannot reach Supabase local."
+}
+
+docker exec axis-discord-bot node -e "const net=require('net');const timeout=Number(process.argv[1]);const s=net.createConnection(6379,'redis');s.setTimeout(timeout);s.on('connect',()=>{console.log('[ok] axis-discord-bot can reach redis:6379');s.end();});s.on('error',e=>{console.error(e.message);process.exit(1)});s.on('timeout',()=>{console.error('timeout');process.exit(1)});" $TcpTimeoutMs
+if ($LASTEXITCODE -ne 0) {
+  throw "Discord bot cannot reach Redis."
 }
 
 docker exec supabase_db_axis-os psql -U postgres -d postgres -c "select quotation_number, source, created_at from public.quotations order by created_at desc limit 5;"

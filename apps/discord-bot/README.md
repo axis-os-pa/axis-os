@@ -59,6 +59,7 @@ N8N_CREATE_CONTACT_WEBHOOK_URL=http://127.0.0.1:5678/webhook/discord/create-cont
 N8N_CREATE_QUOTATION_WEBHOOK_URL=http://127.0.0.1:5678/webhook/discord/create-quotation
 N8N_WEBHOOK_TIMEOUT_MS=5000
 DEBUG_N8N_RESPONSES=false
+REDIS_URL=redis://127.0.0.1:6379
 ```
 
 Si `DISCORD_TEST_CHANNEL_ID` y `DISCORD_QUOTATIONS_CHANNEL_ID` estan vacios, el bot permite el wizard en cualquier canal para desarrollo local.
@@ -84,6 +85,9 @@ docker logs axis-discord-bot --tail 80
 
 Dentro de Docker, el bot usa los webhooks `http://n8n:5678/...`; desde Windows
 pueden seguir usandose `http://127.0.0.1:5678/...`.
+
+Las sesiones del wizard se guardan en Redis por 30 minutos. Si Redis no esta
+disponible, el bot cae a memoria local para no bloquear el flujo.
 
 ## Prueba real del MVP
 
@@ -134,7 +138,9 @@ Cotizacion creada: Q-000005
 
 ## Sesiones
 
-Las sesiones del wizard viven en memoria por 30 minutos. En produccion deben moverse a Redis o Postgres.
+Las sesiones del wizard viven en Redis por 30 minutos. Esto permite reiniciar el
+contenedor sin perder una cotizacion en progreso. Para desarrollo local sin
+Redis, el bot usa memoria como fallback.
 
 ## Logs
 

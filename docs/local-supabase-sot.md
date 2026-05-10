@@ -129,8 +129,9 @@ Discord bot:
 
 The script verifies:
 
-- `supabase_db_axis-os`, `axis-n8n`, and `axis-discord-bot` are running.
+- `supabase_db_axis-os`, `axis-n8n`, `axis-discord-bot`, and `axis-redis` are running.
 - `axis-n8n` can reach `supabase_db_axis-os:5432` inside Docker.
+- `axis-discord-bot` can reach `redis:6379` inside Docker.
 - Supabase local can return the latest `quotations`.
 
 Last manual end-to-end validation:

@@ -51,8 +51,8 @@ function isAllowedChannel(channelId: string, config: BotConfig) {
   return allowedChannels.length === 0 || allowedChannels.includes(channelId);
 }
 
-function customerLabel(sessionId: string) {
-  const session = getQuotationSession(sessionId);
+async function customerLabel(sessionId: string) {
+  const session = await getQuotationSession(sessionId);
   if (!session) return "Sesion no encontrada.";
 
   return [
@@ -65,8 +65,8 @@ function customerLabel(sessionId: string) {
     .join("\n");
 }
 
-function summaryText(sessionId: string) {
-  const session = getQuotationSession(sessionId);
+async function summaryText(sessionId: string) {
+  const session = await getQuotationSession(sessionId);
   if (!session) return "Sesion no encontrada o expirada.";
 
   const lines = [
@@ -91,8 +91,8 @@ function summaryText(sessionId: string) {
   return lines.join("\n");
 }
 
-function wizardRows(sessionId: string) {
-  const session = getQuotationSession(sessionId);
+async function wizardRows(sessionId: string) {
+  const session = await getQuotationSession(sessionId);
   const canConfirm = Boolean(session && session.items.length > 0);
   const canRemove = Boolean(session && session.items.length > 0);
 
@@ -142,8 +142,8 @@ function catalogRow(sessionId: string) {
   );
 }
 
-function removeItemRow(sessionId: string) {
-  const session = getQuotationSession(sessionId);
+async function removeItemRow(sessionId: string) {
+  const session = await getQuotationSession(sessionId);
   if (!session || session.items.length === 0) return [];
 
   return [
@@ -193,8 +193,8 @@ function discordPayload(interaction: Interaction) {
   };
 }
 
-function toCreateQuotationPayload(sessionId: string): CreateQuotationPayload | undefined {
-  const session = getQuotationSession(sessionId);
+async function toCreateQuotationPayload(sessionId: string): Promise<CreateQuotationPayload | undefined> {
+  const session = await getQuotationSession(sessionId);
   if (!session) return undefined;
 
   return {
@@ -256,7 +256,7 @@ export async function handleCrearCotizacionCommand(
       return;
     }
 
-    const session = createQuotationSession({
+    const session = await createQuotationSession({
       channelId: interaction.channelId,
       contactPhone: contacto,
       customer: {
@@ -271,8 +271,8 @@ export async function handleCrearCotizacionCommand(
     });
 
     await interaction.editReply({
-      components: wizardRows(session.id),
-      content: `Contacto encontrado.\n\n${customerLabel(session.id)}`
+      components: await wizardRows(session.id),
+      content: `Contacto encontrado.\n\n${await customerLabel(session.id)}`
     });
   } catch (error) {
     await logTechnicalError(interaction.client, config, "Fallo contact lookup para /crear_cotizacion.", error);
@@ -287,7 +287,7 @@ export async function handleCrearCotizacionInteraction(interaction: Interaction,
   if (!parsed) return false;
 
   const [sessionId] = parsed.parts;
-  const session = sessionId ? getQuotationSession(sessionId) : undefined;
+  const session = sessionId ? await getQuotationSession(sessionId) : undefined;
 
   if (!session && parsed.action !== "qty_modal") {
     if (interaction.isRepliable()) {
@@ -313,8 +313,8 @@ export async function handleCrearCotizacionInteraction(interaction: Interaction,
 
     if (parsed.action === "summary") {
       await interaction.reply({
-        components: wizardRows(sessionId),
-        content: summaryText(sessionId),
+        components: await wizardRows(sessionId),
+        content: await summaryText(sessionId),
         ephemeral: true
       });
       return true;
@@ -322,7 +322,7 @@ export async function handleCrearCotizacionInteraction(interaction: Interaction,
 
     if (parsed.action === "remove_item") {
       await interaction.reply({
-        components: removeItemRow(sessionId),
+        components: await removeItemRow(sessionId),
         content: "Selecciona el item que quieres eliminar.",
         ephemeral: true
       });
@@ -330,7 +330,7 @@ export async function handleCrearCotizacionInteraction(interaction: Interaction,
     }
 
     if (parsed.action === "cancel") {
-      deleteQuotationSession(sessionId);
+      await deleteQuotationSession(sessionId);
       await interaction.update({
         components: [],
         content: "Cotizacion cancelada. No se guardo nada."
@@ -339,7 +339,7 @@ export async function handleCrearCotizacionInteraction(interaction: Interaction,
     }
 
     if (parsed.action === "confirm") {
-      const payload = toCreateQuotationPayload(sessionId);
+      const payload = await toCreateQuotationPayload(sessionId);
 
       if (!payload || payload.quotation.items.length === 0) {
         await interaction.reply({ content: "Agrega al menos un item antes de confirmar.", ephemeral: true });
@@ -360,7 +360,7 @@ export async function handleCrearCotizacionInteraction(interaction: Interaction,
           return true;
         }
 
-        deleteQuotationSession(sessionId);
+        await deleteQuotationSession(sessionId);
         await interaction.editReply(`✅ Cotizacion creada: ${response.quotation_number ?? response.quotation_id ?? "Q-XXXX"}`);
       } catch (error) {
         await logTechnicalError(interaction.client, config, "Fallo create quotation en n8n.", error);
@@ -412,11 +412,11 @@ export async function handleCrearCotizacionInteraction(interaction: Interaction,
 
     if (parsed.action === "select_remove_item") {
       const itemId = interaction.values[0];
-      removeQuotationItem(sessionId, itemId);
+      await removeQuotationItem(sessionId, itemId);
 
       await interaction.update({
-        components: wizardRows(sessionId),
-        content: `Item eliminado.\n\n${summaryText(sessionId)}`
+        components: await wizardRows(sessionId),
+        content: `Item eliminado.\n\n${await summaryText(sessionId)}`
       });
       return true;
     }
@@ -438,7 +438,7 @@ export async function handleCrearCotizacionInteraction(interaction: Interaction,
       return true;
     }
 
-    addQuotationItem(sessionId, {
+    await addQuotationItem(sessionId, {
       name: item.name,
       notes: "",
       priceTier: priceTier as (typeof PRICE_TIERS)[number],
@@ -448,8 +448,8 @@ export async function handleCrearCotizacionInteraction(interaction: Interaction,
     });
 
     await interaction.reply({
-      components: wizardRows(sessionId),
-      content: `${item.name} agregado.\n\n${summaryText(sessionId)}`,
+      components: await wizardRows(sessionId),
+      content: `${item.name} agregado.\n\n${await summaryText(sessionId)}`,
       ephemeral: true
     });
     return true;

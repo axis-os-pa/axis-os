@@ -2,8 +2,10 @@ import { Client, Events, GatewayIntentBits } from "discord.js";
 import { handleCrearContactoCommand } from "./commands/crear_contacto.js";
 import { handleCrearCotizacionCommand, handleCrearCotizacionInteraction } from "./commands/crear_cotizacion.js";
 import { loadConfig } from "./config.js";
+import { initQuotationSessionStore } from "./state/quotationSessions.js";
 
 const config = loadConfig();
+await initQuotationSessionStore(config.redisUrl);
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds]

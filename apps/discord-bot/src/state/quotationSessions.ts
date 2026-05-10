@@ -1,40 +1,116 @@
 import crypto from "node:crypto";
+import { createClient, type RedisClientType } from "redis";
 import type { QuotationCustomer, QuotationItem, QuotationSession } from "../types/quotation.js";
 
 const SESSION_TTL_MS = 30 * 60 * 1000;
+const SESSION_TTL_SECONDS = SESSION_TTL_MS / 1000;
+const SESSION_KEY_PREFIX = "axis:discord:quotation-session:";
+const USER_KEY_PREFIX = "axis:discord:quotation-sessions:user:";
+
 const sessions = new Map<string, QuotationSession>();
-const pendingItems = new Map<
-  string,
-  {
-    createdAt: number;
-    notes: string;
-    productId: string;
-    quantity: number;
-    sessionId: string;
-  }
->();
+
+let redis: RedisClientType | undefined;
+let redisReady = false;
 
 function now() {
   return Date.now();
 }
 
+function sessionKey(sessionId: string) {
+  return `${SESSION_KEY_PREFIX}${sessionId}`;
+}
+
+function userKey(userId: string) {
+  return `${USER_KEY_PREFIX}${userId}`;
+}
+
+function isExpired(session: QuotationSession) {
+  return session.createdAt < now() - SESSION_TTL_MS;
+}
+
 function pruneExpiredSessions() {
-  const expiresBefore = now() - SESSION_TTL_MS;
-
   for (const [sessionId, session] of sessions.entries()) {
-    if (session.createdAt < expiresBefore) {
+    if (isExpired(session)) {
       sessions.delete(sessionId);
-    }
-  }
-
-  for (const [pendingId, pendingItem] of pendingItems.entries()) {
-    if (pendingItem.createdAt < expiresBefore) {
-      pendingItems.delete(pendingId);
     }
   }
 }
 
-export function createQuotationSession(input: {
+async function withRedis<T>(operation: (client: RedisClientType) => Promise<T>) {
+  if (!redis || !redisReady) return undefined;
+
+  try {
+    return await operation(redis);
+  } catch (error) {
+    redisReady = false;
+    console.error("Redis session store unavailable; falling back to memory.", error);
+    return undefined;
+  }
+}
+
+async function saveSession(session: QuotationSession) {
+  sessions.set(session.id, session);
+
+  await withRedis(async (client) => {
+    await client.setEx(sessionKey(session.id), SESSION_TTL_SECONDS, JSON.stringify(session));
+    await client.sAdd(userKey(session.userId), session.id);
+    await client.expire(userKey(session.userId), SESSION_TTL_SECONDS);
+  });
+}
+
+async function readSession(sessionId: string) {
+  pruneExpiredSessions();
+
+  const cached = sessions.get(sessionId);
+  if (cached && !isExpired(cached)) return cached;
+
+  const raw = await withRedis((client) => client.get(sessionKey(sessionId)));
+  if (!raw) return undefined;
+
+  try {
+    const session = JSON.parse(raw) as QuotationSession;
+    if (isExpired(session)) {
+      sessions.delete(sessionId);
+      return undefined;
+    }
+
+    sessions.set(session.id, session);
+    return session;
+  } catch (error) {
+    console.error("Could not parse persisted quotation session.", error);
+    return undefined;
+  }
+}
+
+export async function initQuotationSessionStore(redisUrl?: string) {
+  if (!redisUrl) {
+    console.log("Quotation sessions using in-memory store.");
+    return;
+  }
+
+  redis = createClient({ url: redisUrl });
+  redis.on("ready", () => {
+    redisReady = true;
+  });
+  redis.on("end", () => {
+    redisReady = false;
+  });
+  redis.on("error", (error) => {
+    redisReady = false;
+    console.error("Redis session store error.", error);
+  });
+
+  try {
+    await redis.connect();
+    redisReady = true;
+    console.log("Quotation sessions using Redis store.");
+  } catch (error) {
+    redisReady = false;
+    console.error("Could not connect to Redis session store; using in-memory fallback.", error);
+  }
+}
+
+export async function createQuotationSession(input: {
   channelId: string;
   contactPhone: string;
   customer: QuotationCustomer;
@@ -43,7 +119,7 @@ export function createQuotationSession(input: {
   username: string;
 }) {
   pruneExpiredSessions();
-  deleteQuotationSessionsForUser(input.userId);
+  await deleteQuotationSessionsForUser(input.userId);
 
   const session: QuotationSession = {
     channelId: input.channelId,
@@ -58,36 +134,44 @@ export function createQuotationSession(input: {
     username: input.username
   };
 
-  sessions.set(session.id, session);
+  await saveSession(session);
   return session;
 }
 
-export function getQuotationSession(sessionId: string) {
-  pruneExpiredSessions();
-  return sessions.get(sessionId);
+export async function getQuotationSession(sessionId: string) {
+  return readSession(sessionId);
 }
 
-export function deleteQuotationSession(sessionId: string) {
+export async function deleteQuotationSession(sessionId: string) {
+  const session = await readSession(sessionId);
   sessions.delete(sessionId);
+
+  await withRedis(async (client) => {
+    await client.del(sessionKey(sessionId));
+    if (session) {
+      await client.sRem(userKey(session.userId), sessionId);
+    }
+  });
 }
 
-export function deleteQuotationSessionsForUser(userId: string) {
+export async function deleteQuotationSessionsForUser(userId: string) {
   for (const [sessionId, session] of sessions.entries()) {
     if (session.userId === userId) {
       sessions.delete(sessionId);
     }
   }
 
-  for (const [pendingId, pendingItem] of pendingItems.entries()) {
-    const session = sessions.get(pendingItem.sessionId);
-    if (!session || session.userId === userId) {
-      pendingItems.delete(pendingId);
-    }
-  }
+  const redisSessionIds = await withRedis((client) => client.sMembers(userKey(userId)));
+  if (!redisSessionIds?.length) return;
+
+  await withRedis(async (client) => {
+    await client.del(redisSessionIds.map(sessionKey));
+    await client.del(userKey(userId));
+  });
 }
 
-export function addQuotationItem(sessionId: string, item: Omit<QuotationItem, "id">) {
-  const session = getQuotationSession(sessionId);
+export async function addQuotationItem(sessionId: string, item: Omit<QuotationItem, "id">) {
+  const session = await getQuotationSession(sessionId);
   if (!session) return undefined;
 
   const newItem: QuotationItem = {
@@ -96,40 +180,21 @@ export function addQuotationItem(sessionId: string, item: Omit<QuotationItem, "i
   };
 
   session.items.push(newItem);
+  await saveSession(session);
   return newItem;
 }
 
-export function removeQuotationItem(sessionId: string, itemId: string) {
-  const session = getQuotationSession(sessionId);
+export async function removeQuotationItem(sessionId: string, itemId: string) {
+  const session = await getQuotationSession(sessionId);
   if (!session) return false;
 
   const originalLength = session.items.length;
   session.items = session.items.filter((item) => item.id !== itemId);
-  return session.items.length !== originalLength;
-}
 
-export function createPendingQuotationItem(input: {
-  notes: string;
-  productId: string;
-  quantity: number;
-  sessionId: string;
-}) {
-  pruneExpiredSessions();
+  if (session.items.length !== originalLength) {
+    await saveSession(session);
+    return true;
+  }
 
-  const id = crypto.randomUUID().slice(0, 8);
-  pendingItems.set(id, {
-    ...input,
-    createdAt: now()
-  });
-  return id;
-}
-
-export function consumePendingQuotationItem(pendingItemId: string) {
-  pruneExpiredSessions();
-
-  const pendingItem = pendingItems.get(pendingItemId);
-  if (!pendingItem) return undefined;
-
-  pendingItems.delete(pendingItemId);
-  return pendingItem;
+  return false;
 }
