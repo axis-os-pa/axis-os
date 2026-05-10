@@ -14,6 +14,7 @@ Estado actualizado 2026-05-10: implementado y validado contra Supabase local.
 - Workflow n8n create-quotation conectado a Supabase local y exportado en `workflows/n8n/05_axis_create_quotation_sot.json`.
 - Prueba directa del webhook creo `Q-000001` en `quotations`, inserto item en `quotation_items` y registro evento `quotation.created`.
 - Validacion manual desde Discord creo `Q-000005` el 2026-05-10.
+- Validacion de idempotencia creo `Q-000006` y el reintento devolvio el mismo `quotation_id`.
 - El modal de item ya no incluye observaciones; ahora solicita cantidad y tier de precio juntos.
 
 ## Payload real recibido por n8n
@@ -24,6 +25,7 @@ El bot envia este contrato al confirmar el wizard:
 {
   "source": "discord",
   "command": "crear_cotizacion",
+  "idempotency_key": "discord:create_quotation:1234567890:1234567890:1234567890:session_id",
   "discord": {
     "user_id": "1234567890",
     "username": "axis_user",
@@ -234,13 +236,15 @@ Si falla validacion:
 Para evitar duplicados si Discord o [[n8n]] reintenta, usar una [[idempotency-keys]] derivada de:
 
 ```text
-discord:create_quotation:<guild_id>:<channel_id>:<user_id>:<customer_phone>:<payload_hash>
+discord:create_quotation:<guild_id>:<channel_id>:<user_id>:<session_id>
 ```
 
 Regla:
 
 - Si la key ya existe, devolver la respuesta anterior.
 - No insertar otra cotizacion ni duplicar `event_bus`.
+- El workflow toma `pg_advisory_xact_lock` por key antes de revisar/crear.
+- El workflow toma otro advisory lock para calcular `quotation_number`.
 
 ## Pendiente por definir
 

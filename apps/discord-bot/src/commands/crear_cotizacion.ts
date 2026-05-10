@@ -208,6 +208,14 @@ async function toCreateQuotationPayload(sessionId: string): Promise<CreateQuotat
       user_id: session.userId,
       username: session.username
     },
+    idempotency_key: [
+      "discord",
+      "create_quotation",
+      session.guildId ?? "dm",
+      session.channelId,
+      session.userId,
+      session.id
+    ].join(":"),
     quotation: {
       items: session.items.map((item) => ({
         name: item.name,

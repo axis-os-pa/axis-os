@@ -46,6 +46,9 @@ docker exec axis-n8n n8n publish:workflow --id=ldwuyn7tIYkwtDas
 docker restart axis-n8n
 ```
 
+`05_axis_create_quotation_sot.json` uses `idempotency_key` to return the cached
+quotation response on duplicate submits instead of inserting another quotation.
+
 Required n8n Postgres credential:
 
 - Name: `AXIS Local Supabase Postgres`

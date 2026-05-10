@@ -143,6 +143,7 @@ Estado MVP actual:
 - Create quotation ya conectado a Supabase local como SOT oficial.
 - Workflow exportado: `workflows/n8n/05_axis_create_quotation_sot.json`.
 - Prueba directa confirmada: respuesta `Q-000001` con insercion real en `quotations`, `quotation_items` y `event_bus`.
+- Idempotencia confirmada: repetir el mismo payload con la misma `idempotency_key` devolvio `Q-000006` y no creo una segunda cotizacion.
 
 Input real recibido desde el bot:
 
@@ -150,6 +151,7 @@ Input real recibido desde el bot:
 {
   "source": "discord",
   "command": "crear_cotizacion",
+  "idempotency_key": "discord:create_quotation:1234567890:1234567890:1234567890:session_id",
   "discord": {
     "user_id": "...",
     "username": "...",

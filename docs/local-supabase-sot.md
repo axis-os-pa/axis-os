@@ -137,3 +137,9 @@ The script verifies:
 Last manual end-to-end validation:
 
 - `Q-000005` created from Discord on 2026-05-10.
+
+Last idempotency validation:
+
+- Repeated `POST /webhook/discord/create-quotation` with the same
+  `idempotency_key` returned the same `quotation_id` and `quotation_number`.
+- Validation result: `Q-000006` on 2026-05-10.

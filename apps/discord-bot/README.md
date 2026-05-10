@@ -12,6 +12,7 @@ Discord -> n8n -> Supabase/Postgres SOT -> Odoo -> Alegra si aplica
 - El bot no llama directo a Odoo, Alegra, ClickUp ni Chatwoot.
 - El bot solo llama webhooks de n8n.
 - n8n valida y escribe primero en el SOT.
+- `/crear_cotizacion` envia `idempotency_key` por sesion para que retries no creen cotizaciones duplicadas.
 
 ## Comando implementado
 
@@ -133,7 +134,7 @@ Flujo probado:
 9. Resultado real esperado:
 
 ```text
-Cotizacion creada: Q-000005
+Cotizacion creada: Q-000006
 ```
 
 ## Sesiones

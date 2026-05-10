@@ -114,6 +114,7 @@ export type CreateQuotationPayload = {
     phone: string;
   };
   discord: DiscordActorPayload;
+  idempotency_key: string;
   quotation: {
     items: Array<{
       name: string;
@@ -132,6 +133,7 @@ export type CreateQuotationResponse =
   | {
       message?: string;
       ok: true;
+      idempotency_key?: string;
       quotation_id?: string;
       quotation_number?: string;
     }

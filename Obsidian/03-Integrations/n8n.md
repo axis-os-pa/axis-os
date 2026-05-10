@@ -48,7 +48,7 @@ Estado operativo local 2026-05-10:
 - Slash command `/abono`.
 - `POST /webhook/discord/quotation-contact-lookup`
 - `POST /webhook/discord/create-contact`
-- `POST /webhook/discord/create-quotation`
+- `POST /webhook/discord/create-quotation` con `idempotency_key`
 
 ## Validacion local
 
