@@ -147,6 +147,7 @@ export type CreateQuotationResponse =
       idempotency_key?: string;
       quotation_id?: string;
       quotation_number?: string;
+      tier_warning_message?: string;
       total_amount?: number | string;
     }
   | {

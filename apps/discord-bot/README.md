@@ -14,6 +14,7 @@ Discord -> n8n -> Supabase/Postgres SOT -> Odoo -> Alegra si aplica
 - n8n valida y escribe primero en el SOT.
 - `/crear_cotizacion` envia `idempotency_key` por sesion para que retries no creen cotizaciones duplicadas.
 - El bot no calcula precios; muestra el total que n8n calcula desde Supabase.
+- El bot muestra avisos no bloqueantes cuando el tier de prenda no coincide con el rango recomendado por cantidad.
 
 ## Comando implementado
 
@@ -27,10 +28,11 @@ Flujo:
 2. Muestra datos del cliente en mensaje ephemeral.
 3. Permite agregar productos o servicios desde catalogo SOT via n8n.
 4. Pide cantidad y tier `D`, `C`, `B`, `A`, `S` o `SS` en el mismo modal.
-5. Permite agregar varios items.
-6. Permite eliminar items.
-7. Muestra resumen.
-8. Confirma y envia payload final a n8n.
+5. Si el tier no coincide con el rango recomendado por cantidad, muestra aviso sin bloquear.
+6. Permite agregar varios items.
+7. Permite eliminar items.
+8. Muestra resumen.
+9. Confirma y envia payload final a n8n.
 
 ## Catalogo SOT MVP
 

@@ -17,6 +17,7 @@ Estado actualizado 2026-05-10: implementado y validado contra Supabase local.
 - Validacion de idempotencia creo `Q-000006` y el reintento devolvio el mismo `quotation_id`.
 - Validacion de catalogo SOT creo `Q-000007`, usando el nombre oficial desde `public.catalog_items`.
 - Validacion de precios SOT creo `Q-000008`, calculando total `41.00` desde `public.catalog_item_prices`.
+- Validacion de aviso de tier no bloqueante creo `Q-000011`; n8n devolvio `tier_warning_message` y la cotizacion se creo.
 - El modal de item ya no incluye observaciones; ahora solicita cantidad y tier de precio juntos.
 
 ## Payload real recibido por n8n
@@ -67,6 +68,7 @@ Notas:
 - `product_id` debe existir activo en `public.catalog_items`.
 - `price_tier` permitido: `D`, `C`, `B`, `A`, `S`, `SS`.
 - El bot no envia precios; [[n8n]] resuelve `unit_price` y `line_total` desde `public.catalog_item_prices`.
+- El bot y [[n8n]] muestran avisos no bloqueantes cuando el tier de prenda no coincide con el rango recomendado por cantidad.
 - `notes` queda reservado en el contrato, pero el modal actual no pide observaciones del item.
 
 ## Flujo SOT-first esperado
@@ -179,7 +181,7 @@ Campos sugeridos:
 Notas:
 
 - `unit_price` y `line_total` se calculan en [[n8n]] desde `public.catalog_item_prices`.
-- `metadata.currency` queda guardado por linea para trazabilidad MVP.
+- `metadata.currency`, `metadata.itbms_rate` y `metadata.price_includes_itbms` quedan guardados por linea para trazabilidad fiscal.
 
 ### event_bus
 
@@ -230,6 +232,7 @@ Ejemplos:
   "quotation_id": "uuid",
   "quotation_number": "Q-000123",
   "total_amount": "41.00",
+  "tier_warning_message": "Tier D recomendado para 1 prenda.",
   "message": "Cotizacion creada correctamente: Q-000123"
 }
 ```

@@ -34,6 +34,7 @@
 - Las prendas cargadas desde CSV aproximado con ITBMS se convirtieron a precio real con: `precio_sin_itbms = round(precio_con_itbms / 1.07, 2)`.
 - `servicio-diseno` se fijo sin ITBMS en `9.35` para `S/A/B/C/D` y `0` para `SS`.
 - `envio` se fijo sin ITBMS en `1.87` para `S/A/B`, `3.74` para `C`, `4.67` para `D` y `0` para `SS`.
+- `quotation_items.metadata` guarda `itbms_rate` y `price_includes_itbms` por linea al crear cotizacion.
 - Script de referencia: `supabase/snippets/20260510_apply_no_itbms_real_prices.sql`.
 
 ## Relacionado

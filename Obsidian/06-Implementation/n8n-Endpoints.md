@@ -199,6 +199,7 @@ Validaciones:
 - Precio activo existe en `public.catalog_item_prices` para `product_id` y `price_tier`.
 - Descuento permitido solo si la regla queda definida. Pendiente por definir.
 - `idempotency_key` requerida para devolver la respuesta previa en reintentos sin crear duplicados.
+- Si la cantidad no coincide con el rango recomendado del tier para prendas, devolver aviso no bloqueante en `tier_warning_message`.
 
 Tabla SOT afectada: `customers` para lookup, `quotations`, `quotation_items`, `event_bus`, `integrations_map` cuando existan IDs externos.
 
@@ -214,6 +215,7 @@ Respuesta esperada si todo sale bien:
   "quotation_id": "uuid",
   "quotation_number": "Q-000123",
   "total_amount": "41.00",
+  "tier_warning_message": "Tier D recomendado para 1 prenda.",
   "message": "Cotizacion creada correctamente: Q-000123"
 }
 ```

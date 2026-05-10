@@ -46,6 +46,28 @@ function parseCustomId(id: string) {
   return { action, parts };
 }
 
+function quantityTierRecommendation(tier: (typeof PRICE_TIERS)[number]) {
+  if (tier === "D") return "Tier D recomendado para 1 prenda.";
+  if (tier === "C") return "Tier C recomendado para 6-11 prendas.";
+  if (tier === "B") return "Tier B recomendado para 12-50 prendas.";
+  if (tier === "A") return "Tier A recomendado para 50-199 prendas.";
+  if (tier === "S") return "Tier S recomendado para revendedor o 200+ prendas.";
+  return "Tier SS recomendado para gratis, donacion o cortesia.";
+}
+
+function quantityTierWarning(item: { priceTier: (typeof PRICE_TIERS)[number]; quantity: number; type: "product" | "service" }) {
+  if (item.type !== "product") return undefined;
+
+  if (item.priceTier === "D" && item.quantity !== 1) return quantityTierRecommendation(item.priceTier);
+  if (item.priceTier === "C" && (item.quantity < 6 || item.quantity > 11)) return quantityTierRecommendation(item.priceTier);
+  if (item.priceTier === "B" && (item.quantity < 12 || item.quantity > 50)) return quantityTierRecommendation(item.priceTier);
+  if (item.priceTier === "A" && (item.quantity < 50 || item.quantity > 199)) return quantityTierRecommendation(item.priceTier);
+  if (item.priceTier === "S" && item.quantity < 200) return quantityTierRecommendation(item.priceTier);
+  if (item.priceTier === "SS") return quantityTierRecommendation(item.priceTier);
+
+  return undefined;
+}
+
 function isAllowedChannel(channelId: string, config: BotConfig) {
   const allowedChannels = [config.discordTestChannelId, config.discordQuotationsChannelId].filter(Boolean);
   return allowedChannels.length === 0 || allowedChannels.includes(channelId);
@@ -85,6 +107,8 @@ async function summaryText(sessionId: string) {
     session.items.forEach((item, index) => {
       const notes = item.notes ? ` | ${item.notes}` : "";
       lines.push(`${index + 1}. ${item.name} x ${item.quantity} | Tier ${item.priceTier}${notes}`);
+      const warning = quantityTierWarning(item);
+      if (warning) lines.push(`   Aviso: ${warning}`);
     });
   }
 
@@ -394,8 +418,9 @@ export async function handleCrearCotizacionInteraction(interaction: Interaction,
           response.total_amount !== undefined && response.total_amount !== null
             ? `\nTotal: $${Number(response.total_amount).toFixed(2)}`
             : "";
+        const warningMessage = response.tier_warning_message ? `\nAviso: ${response.tier_warning_message}` : "";
         await interaction.editReply(
-          `✅ Cotizacion creada: ${response.quotation_number ?? response.quotation_id ?? "Q-XXXX"}${total}`
+          `Cotizacion creada: ${response.quotation_number ?? response.quotation_id ?? "Q-XXXX"}${total}${warningMessage}`
         );
       } catch (error) {
         await logTechnicalError(interaction.client, config, "Fallo create quotation en n8n.", error);
@@ -484,9 +509,15 @@ export async function handleCrearCotizacionInteraction(interaction: Interaction,
       type: item.type
     });
 
+    const warning = quantityTierWarning({
+      priceTier: priceTier as (typeof PRICE_TIERS)[number],
+      quantity,
+      type: item.type
+    });
+
     await interaction.reply({
       components: await wizardRows(sessionId),
-      content: `${item.name} agregado.\n\n${await summaryText(sessionId)}`,
+      content: `${item.name} agregado.${warning ? `\nAviso: ${warning}` : ""}\n\n${await summaryText(sessionId)}`,
       ephemeral: true
     });
     return true;
