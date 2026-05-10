@@ -14,6 +14,9 @@ Current local workflows:
 - `08_axis_invoice_lookup_sot.json`: lookup de facturas activas por telefono para comandos de finanzas/produccion/logistica.
 - `09_axis_invoice_action_sot.json`: ejecuta acciones sobre factura seleccionada (`/abono`, `/deposito_diseno`, `/cancelacion`, estados de orden y `/estado_orden`).
 - `10_axis_order_queries_sot.json`: consultas operativas (`/pendientes`, `/entregas_hoy`, `/entregas_manana`, `/atrasados`, `/urgentes`).
+- `11_axis_quotation_lookup_sot.json`: lookup de cotizaciones por numero o telefono.
+- `12_axis_quotation_action_sot.json`: acciones de cotizacion (`/crear_factura`, `/descartar_cotizacion`, `/recuperar_cotizacion`, `/enviar_cotizacion`).
+- `13_axis_fiscal_pending_sot.json`: listado de operaciones fiscales pendientes para Odoo/Alegra.
 
 Local endpoints:
 
@@ -27,6 +30,9 @@ POST http://127.0.0.1:5678/webhook/discord/catalog
 POST http://127.0.0.1:5678/webhook/discord/invoice-lookup
 POST http://127.0.0.1:5678/webhook/discord/invoice-action
 POST http://127.0.0.1:5678/webhook/discord/order-query
+POST http://127.0.0.1:5678/webhook/discord/quotation-lookup
+POST http://127.0.0.1:5678/webhook/discord/quotation-action-sot
+POST http://127.0.0.1:5678/webhook/discord/fiscal-pending
 ```
 
 SOT rule:
@@ -82,6 +88,21 @@ docker exec axis-n8n n8n import:workflow --input=/tmp/10_axis_order_queries_sot.
 docker exec axis-n8n n8n publish:workflow --id=AXISInvoiceLookup01
 docker exec axis-n8n n8n publish:workflow --id=AXISInvoiceAction01
 docker exec axis-n8n n8n publish:workflow --id=AXISOrderQueries01
+docker restart axis-n8n
+```
+
+Quotation + fiscal workflows:
+
+```powershell
+docker cp workflows/n8n/11_axis_quotation_lookup_sot.json axis-n8n:/tmp/11_axis_quotation_lookup_sot.json
+docker cp workflows/n8n/12_axis_quotation_action_sot.json axis-n8n:/tmp/12_axis_quotation_action_sot.json
+docker cp workflows/n8n/13_axis_fiscal_pending_sot.json axis-n8n:/tmp/13_axis_fiscal_pending_sot.json
+docker exec axis-n8n n8n import:workflow --input=/tmp/11_axis_quotation_lookup_sot.json
+docker exec axis-n8n n8n import:workflow --input=/tmp/12_axis_quotation_action_sot.json
+docker exec axis-n8n n8n import:workflow --input=/tmp/13_axis_fiscal_pending_sot.json
+docker exec axis-n8n n8n publish:workflow --id=AXISQuotationLookup01
+docker exec axis-n8n n8n publish:workflow --id=AXISQuotationAction01
+docker exec axis-n8n n8n publish:workflow --id=AXISFiscalPending01
 docker restart axis-n8n
 ```
 

@@ -14,6 +14,9 @@ export type BotConfig = {
   n8nInvoiceLookupWebhookUrl: string;
   n8nInvoiceActionWebhookUrl: string;
   n8nOrderQueryWebhookUrl: string;
+  n8nQuotationLookupWebhookUrl: string;
+  n8nQuotationActionWebhookUrl: string;
+  n8nFiscalPendingWebhookUrl: string;
   n8nWebhookTimeoutMs: number;
   redisUrl?: string;
 };
@@ -65,6 +68,12 @@ export function loadConfig(): BotConfig {
       optionalEnv("N8N_INVOICE_ACTION_WEBHOOK_URL") ?? "http://127.0.0.1:5678/webhook/discord/invoice-action",
     n8nOrderQueryWebhookUrl:
       optionalEnv("N8N_ORDER_QUERY_WEBHOOK_URL") ?? "http://127.0.0.1:5678/webhook/discord/order-query",
+    n8nQuotationLookupWebhookUrl:
+      optionalEnv("N8N_QUOTATION_LOOKUP_WEBHOOK_URL") ?? "http://127.0.0.1:5678/webhook/discord/quotation-lookup",
+    n8nQuotationActionWebhookUrl:
+      optionalEnv("N8N_QUOTATION_ACTION_WEBHOOK_URL") ?? "http://127.0.0.1:5678/webhook/discord/quotation-action-sot",
+    n8nFiscalPendingWebhookUrl:
+      optionalEnv("N8N_FISCAL_PENDING_WEBHOOK_URL") ?? "http://127.0.0.1:5678/webhook/discord/fiscal-pending",
     n8nWebhookTimeoutMs: parseTimeout(process.env.N8N_WEBHOOK_TIMEOUT_MS),
     redisUrl: optionalEnv("REDIS_URL")
   };

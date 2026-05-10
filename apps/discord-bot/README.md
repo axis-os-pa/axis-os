@@ -66,6 +66,9 @@ N8N_CREATE_QUOTATION_WEBHOOK_URL=http://127.0.0.1:5678/webhook/discord/create-qu
 N8N_INVOICE_LOOKUP_WEBHOOK_URL=http://127.0.0.1:5678/webhook/discord/invoice-lookup
 N8N_INVOICE_ACTION_WEBHOOK_URL=http://127.0.0.1:5678/webhook/discord/invoice-action
 N8N_ORDER_QUERY_WEBHOOK_URL=http://127.0.0.1:5678/webhook/discord/order-query
+N8N_QUOTATION_LOOKUP_WEBHOOK_URL=http://127.0.0.1:5678/webhook/discord/quotation-lookup
+N8N_QUOTATION_ACTION_WEBHOOK_URL=http://127.0.0.1:5678/webhook/discord/quotation-action-sot
+N8N_FISCAL_PENDING_WEBHOOK_URL=http://127.0.0.1:5678/webhook/discord/fiscal-pending
 N8N_WEBHOOK_TIMEOUT_MS=5000
 DEBUG_N8N_RESPONSES=false
 REDIS_URL=redis://127.0.0.1:6379
@@ -174,8 +177,22 @@ El bot ya incluye:
 - Logistica: `/enviado`, `/entregado`
 - Consulta puntual: `/estado_orden`
 - Consultas directas: `/pendientes`, `/entregas_hoy`, `/entregas_manana`, `/atrasados`, `/urgentes`
+- Cotizaciones/facturas:
+  - `/crear_factura` (desde cotizacion)
+  - `/descartar_cotizacion`
+  - `/recuperar_cotizacion`
+  - `/enviar_cotizacion`
+  - `/enviar_factura`
+  - `/operaciones_fiscales_pendientes`
 
 Regla activa/cancelada:
 
 - Al ejecutar `/cancelacion`, n8n mueve la factura a `status='cancelled'`.
 - El lookup de facturas del bot solo devuelve facturas activas (excluye `cancelled/cancelada/anulada/void`).
+
+Reglas operativas:
+
+- `/crear_factura` soporta `single` o split A/B; en split la suma debe ser igual al total de cotizacion.
+- Si una cotizacion ya fue facturada, `/crear_factura` responde `ALREADY_INVOICED`.
+- Si una cotizacion fue descartada, debe recuperarse antes de facturar.
+- Edicion de cotizacion/factura y operaciones fiscales finales (factura fiscal DGI, anticipo en Alegra, cancelacion para factura final) se gestionan en Odoo/Alegra.

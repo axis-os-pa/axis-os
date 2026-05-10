@@ -40,6 +40,9 @@ services:
       - N8N_INVOICE_LOOKUP_WEBHOOK_URL=http://n8n:5678/webhook/discord/invoice-lookup
       - N8N_INVOICE_ACTION_WEBHOOK_URL=http://n8n:5678/webhook/discord/invoice-action
       - N8N_ORDER_QUERY_WEBHOOK_URL=http://n8n:5678/webhook/discord/order-query
+      - N8N_QUOTATION_LOOKUP_WEBHOOK_URL=http://n8n:5678/webhook/discord/quotation-lookup
+      - N8N_QUOTATION_ACTION_WEBHOOK_URL=http://n8n:5678/webhook/discord/quotation-action-sot
+      - N8N_FISCAL_PENDING_WEBHOOK_URL=http://n8n:5678/webhook/discord/fiscal-pending
       - REDIS_URL=redis://redis:6379
     depends_on:
       - n8n

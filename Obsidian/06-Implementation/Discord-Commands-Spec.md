@@ -530,6 +530,52 @@ Cambios en SOT: ninguno.
 
 Respuesta Discord: resumen de estado, pago, listado, diseno y entrega.
 
+## /crear_factura
+
+Flujo operativo:
+
+1. Si llega `numero_cotizacion`, buscar directo.
+2. Si no llega, usar `telefono` para listar cotizaciones del contacto.
+3. Seleccionar cotizacion.
+4. Confirmar total, cliente y modo (`single` o `split A/B`).
+5. Crear factura(s) y marcar cotizacion como `invoiced`.
+
+Validaciones:
+
+- Cotizacion existe y no esta descartada.
+- No facturar dos veces la misma cotizacion (idempotencia por estado `invoiced`).
+- Si es split, `A + B` debe ser igual al total de la cotizacion.
+
+## /descartar_cotizacion
+
+- Permite descartar una cotizacion por numero o por listado desde telefono.
+- No debe descartar cotizaciones ya facturadas.
+- Guarda motivo en metadata cuando se envia.
+
+## /recuperar_cotizacion
+
+- Reactiva una cotizacion descartada para volver a trabajarla.
+- Cambia estado a `draft`.
+
+## /enviar_cotizacion y /enviar_factura
+
+- Permiten entrada directa por numero o seleccion por listado.
+- `/enviar_factura` acepta numero de factura o telefono para listar facturas ligadas.
+- Registran metadata de envio (`canal`, `actor`, `origen`) en SOT.
+
+## /operaciones_fiscales_pendientes
+
+Devuelve listado operativo de pendientes fiscales para ejecutar en Odoo/Alegra:
+
+1. Facturar deposito fiscalmente para DGI.
+2. Registrar anticipo en Alegra.
+3. Cancelar factura temporal para emitir factura final (reconociendo $10 de deposito de diseno cuando aplique).
+
+## Regla de frontera SOT vs Odoo
+
+- Edicion detallada de cotizaciones o facturas se hace en Odoo.
+- Conversion a fiscal y registro contable final de anticipos se hace en Odoo/Alegra.
+
 ## /entregas_hoy
 
 Sintaxis:

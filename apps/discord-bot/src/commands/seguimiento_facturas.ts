@@ -7,13 +7,23 @@ import {
   StringSelectMenuBuilder
 } from "discord.js";
 import type { BotConfig } from "../config.js";
-import { executeInvoiceAction, lookupActiveInvoices, runOrderQuery } from "../services/n8n.js";
+import {
+  executeInvoiceAction,
+  executeQuotationAction,
+  getFiscalPendingOperations,
+  lookupActiveInvoices,
+  lookupQuotations,
+  runOrderQuery
+} from "../services/n8n.js";
 import {
   INVOICE_SELECTION_COMMANDS,
   ORDER_QUERY_COMMANDS,
+  QUOTATION_SELECTION_COMMANDS,
+  type FiscalPendingPayload,
   type InvoiceActionPayload,
   type InvoiceSelectionCommand,
-  type PaymentMethod
+  type PaymentMethod,
+  type QuotationSelectionCommand
 } from "../types/ops.js";
 
 const CUSTOM_ID_PREFIX = "axis_ops";
@@ -24,6 +34,24 @@ type PendingInvoiceAction = {
   createdAt: number;
   paymentAmount?: number;
   paymentMethod?: PaymentMethod;
+  sendChannel?: "whatsapp" | "email" | "discord_dm";
+  userId: string;
+  discord: {
+    channel_id: string;
+    guild_id: string | null;
+    user_id: string;
+    username: string;
+  };
+};
+
+type PendingQuotationAction = {
+  command: QuotationSelectionCommand;
+  createdAt: number;
+  invoicePlanMode?: "single" | "split_two";
+  splitATotal?: number;
+  splitBTotal?: number;
+  reason?: string;
+  sendChannel?: "whatsapp" | "email" | "discord_dm";
   userId: string;
   discord: {
     channel_id: string;
@@ -34,13 +62,15 @@ type PendingInvoiceAction = {
 };
 
 const pendingInvoiceActions = new Map<string, PendingInvoiceAction>();
+const pendingQuotationActions = new Map<string, PendingQuotationAction>();
 
 function cleanupPendingActions() {
   const limit = Date.now() - PENDING_TTL_MS;
   for (const [key, value] of pendingInvoiceActions.entries()) {
-    if (value.createdAt < limit) {
-      pendingInvoiceActions.delete(key);
-    }
+    if (value.createdAt < limit) pendingInvoiceActions.delete(key);
+  }
+  for (const [key, value] of pendingQuotationActions.entries()) {
+    if (value.createdAt < limit) pendingQuotationActions.delete(key);
   }
 }
 
@@ -62,6 +92,10 @@ function isOrderQueryCommand(command: string): command is (typeof ORDER_QUERY_CO
   return (ORDER_QUERY_COMMANDS as readonly string[]).includes(command);
 }
 
+function isQuotationSelectionCommand(command: string): command is QuotationSelectionCommand {
+  return (QUOTATION_SELECTION_COMMANDS as readonly string[]).includes(command);
+}
+
 function formatMoney(value: number | string | undefined) {
   if (value === undefined || value === null) return "-";
   const parsed = Number(value);
@@ -80,6 +114,17 @@ function invoiceLabel(invoice: {
   const balance = formatMoney(invoice.balance);
   const total = formatMoney(invoice.total);
   return `${number} | saldo ${balance} | total ${total}`.slice(0, 100);
+}
+
+function quotationLabel(quotation: {
+  id: string;
+  quotation_number?: string;
+  status?: string;
+  total_amount?: number | string;
+}) {
+  const number = quotation.quotation_number?.trim() || quotation.id.slice(0, 8);
+  const total = formatMoney(quotation.total_amount);
+  return `${number} | ${quotation.status ?? "-"} | total ${total}`.slice(0, 100);
 }
 
 function discordPayload(interaction: ChatInputCommandInteraction | Interaction) {
@@ -112,12 +157,7 @@ export const abonoCommand = new SlashCommandBuilder()
     option.setName("telefono").setDescription("Telefono del cliente, ejemplo 6123-4567").setRequired(true)
   )
   .addNumberOption((option) =>
-    option
-      .setName("monto")
-      .setDescription("Monto a registrar")
-      .setRequired(true)
-      .setMinValue(0.01)
-      .setMaxValue(1000000)
+    option.setName("monto").setDescription("Monto a registrar").setRequired(true).setMinValue(0.01).setMaxValue(1000000)
   )
   .addStringOption((option) =>
     option
@@ -139,10 +179,7 @@ export const abonoCommand = new SlashCommandBuilder()
       )
   )
   .addStringOption((option) =>
-    option
-      .setName("factura")
-      .setDescription("Opcional: AX-000015-A, AX-000015 o ID interno")
-      .setRequired(false)
+    option.setName("factura").setDescription("Opcional: AX-000015-A, AX-000015 o ID interno").setRequired(false)
   );
 
 export const depositoDisenoCommand = withPhoneAndInvoice(
@@ -161,11 +198,7 @@ export const depositoDisenoCommand = withPhoneAndInvoice(
     )
 );
 
-export const cancelacionCommand = withPhoneAndInvoice(
-  new SlashCommandBuilder().setName("cancelacion"),
-  "Cancelar factura activa"
-);
-
+export const cancelacionCommand = withPhoneAndInvoice(new SlashCommandBuilder().setName("cancelacion"), "Cancelar factura activa");
 export const aprobadoCommand = withPhoneAndInvoice(new SlashCommandBuilder().setName("aprobado"), "Marcar orden aprobada");
 export const ordenOkCommand = withPhoneAndInvoice(
   new SlashCommandBuilder().setName("orden_ok"),
@@ -180,10 +213,7 @@ export const completoCommand = withPhoneAndInvoice(
   new SlashCommandBuilder().setName("completo"),
   "Marcar orden lista para entrega"
 );
-export const enviadoCommand = withPhoneAndInvoice(
-  new SlashCommandBuilder().setName("enviado"),
-  "Marcar orden como enviada"
-);
+export const enviadoCommand = withPhoneAndInvoice(new SlashCommandBuilder().setName("enviado"), "Marcar orden como enviada");
 export const entregadoCommand = withPhoneAndInvoice(
   new SlashCommandBuilder().setName("entregado"),
   "Marcar orden como entregada"
@@ -192,6 +222,98 @@ export const estadoOrdenCommand = withPhoneAndInvoice(
   new SlashCommandBuilder().setName("estado_orden"),
   "Consultar estado de orden por factura"
 );
+export const enviarFacturaCommand = new SlashCommandBuilder()
+  .setName("enviar_factura")
+  .setDescription("Enviar factura por canal")
+  .addStringOption((option) =>
+    option.setName("factura").setDescription("Numero de factura (AX-000015-A) o ID interno").setRequired(false)
+  )
+  .addStringOption((option) =>
+    option.setName("telefono").setDescription("Telefono para listar facturas ligadas al contacto").setRequired(false)
+  )
+  .addStringOption((option) =>
+    option
+      .setName("canal")
+      .setDescription("Canal de envio")
+      .setRequired(false)
+      .addChoices(
+        { name: "WhatsApp", value: "whatsapp" },
+        { name: "Email", value: "email" },
+        { name: "Discord DM", value: "discord_dm" }
+      )
+  );
+
+export const crearFacturaCommand = new SlashCommandBuilder()
+  .setName("crear_factura")
+  .setDescription("Convertir cotizacion a factura")
+  .addStringOption((option) =>
+    option.setName("numero_cotizacion").setDescription("Numero, ejemplo Q-000015").setRequired(false)
+  )
+  .addStringOption((option) =>
+    option.setName("telefono").setDescription("Telefono para listar cotizaciones del contacto").setRequired(false)
+  )
+  .addStringOption((option) =>
+    option
+      .setName("modo")
+      .setDescription("Factura unica o split A/B")
+      .setRequired(false)
+      .addChoices(
+        { name: "Single", value: "single" },
+        { name: "Split A/B", value: "split_two" }
+      )
+  )
+  .addNumberOption((option) =>
+    option.setName("monto_a").setDescription("Monto factura A (si split)").setRequired(false).setMinValue(0.01)
+  )
+  .addNumberOption((option) =>
+    option.setName("monto_b").setDescription("Monto factura B (si split)").setRequired(false).setMinValue(0.01)
+  );
+
+export const descartarCotizacionCommand = new SlashCommandBuilder()
+  .setName("descartar_cotizacion")
+  .setDescription("Descartar cotizacion")
+  .addStringOption((option) =>
+    option.setName("numero_cotizacion").setDescription("Numero, ejemplo Q-000015").setRequired(false)
+  )
+  .addStringOption((option) =>
+    option.setName("telefono").setDescription("Telefono para listar cotizaciones del contacto").setRequired(false)
+  )
+  .addStringOption((option) => option.setName("motivo").setDescription("Motivo de descarte").setRequired(false));
+
+export const recuperarCotizacionCommand = new SlashCommandBuilder()
+  .setName("recuperar_cotizacion")
+  .setDescription("Recuperar cotizacion descartada")
+  .addStringOption((option) =>
+    option.setName("numero_cotizacion").setDescription("Numero, ejemplo Q-000015").setRequired(false)
+  )
+  .addStringOption((option) =>
+    option.setName("telefono").setDescription("Telefono para listar cotizaciones del contacto").setRequired(false)
+  );
+
+export const enviarCotizacionCommand = new SlashCommandBuilder()
+  .setName("enviar_cotizacion")
+  .setDescription("Enviar cotizacion por canal")
+  .addStringOption((option) =>
+    option.setName("numero_cotizacion").setDescription("Numero, ejemplo Q-000015").setRequired(false)
+  )
+  .addStringOption((option) =>
+    option.setName("telefono").setDescription("Telefono para listar cotizaciones del contacto").setRequired(false)
+  )
+  .addStringOption((option) =>
+    option
+      .setName("canal")
+      .setDescription("Canal de envio")
+      .setRequired(false)
+      .addChoices(
+        { name: "WhatsApp", value: "whatsapp" },
+        { name: "Email", value: "email" },
+        { name: "Discord DM", value: "discord_dm" }
+      )
+  );
+
+export const operacionesFiscalesPendientesCommand = new SlashCommandBuilder()
+  .setName("operaciones_fiscales_pendientes")
+  .setDescription("Ver listado de operaciones fiscales pendientes (Odoo/Alegra)");
 
 export const pendientesCommand = new SlashCommandBuilder().setName("pendientes").setDescription("Ver ordenes pendientes");
 export const entregasHoyCommand = new SlashCommandBuilder().setName("entregas_hoy").setDescription("Ver entregas de hoy");
@@ -213,6 +335,12 @@ export const seguimientoCommands = [
   enviadoCommand,
   entregadoCommand,
   estadoOrdenCommand,
+  enviarFacturaCommand,
+  crearFacturaCommand,
+  descartarCotizacionCommand,
+  recuperarCotizacionCommand,
+  enviarCotizacionCommand,
+  operacionesFiscalesPendientesCommand,
   pendientesCommand,
   entregasHoyCommand,
   entregasMananaCommand,
@@ -225,7 +353,7 @@ async function executeAction(
   invoiceId: string,
   config: BotConfig,
   interaction: ChatInputCommandInteraction | Interaction,
-  extra?: { paymentAmount?: number; paymentMethod?: PaymentMethod }
+  extra?: { paymentAmount?: number; paymentMethod?: PaymentMethod; sendChannel?: "whatsapp" | "email" | "discord_dm" }
 ) {
   const payload: InvoiceActionPayload = {
     command,
@@ -233,14 +361,10 @@ async function executeAction(
     invoice: { id: invoiceId },
     source: "discord"
   };
-
   if (extra?.paymentAmount !== undefined || extra?.paymentMethod) {
-    payload.payment = {
-      amount: extra.paymentAmount,
-      method: extra.paymentMethod
-    };
+    payload.payment = { amount: extra.paymentAmount, method: extra.paymentMethod };
   }
-
+  if (extra?.sendChannel) payload.send = { channel: extra.sendChannel };
   return executeInvoiceAction({
     payload,
     timeoutMs: config.n8nWebhookTimeoutMs,
@@ -253,11 +377,13 @@ function matchesInvoice(input: string, invoice: { id: string; invoice_number?: s
   return invoice.id.toLowerCase() === normalized || invoice.invoice_number?.trim().toLowerCase() === normalized;
 }
 
-function buildOrderQuerySummary(command: (typeof ORDER_QUERY_COMMANDS)[number], rows: Array<Record<string, unknown>>) {
-  if (rows.length === 0) {
-    return `No hay resultados para /${command}.`;
-  }
+function matchesQuotation(input: string, quotation: { id: string; quotation_number?: string }) {
+  const normalized = input.trim().toLowerCase();
+  return quotation.id.toLowerCase() === normalized || quotation.quotation_number?.trim().toLowerCase() === normalized;
+}
 
+function buildOrderQuerySummary(command: (typeof ORDER_QUERY_COMMANDS)[number], rows: Array<Record<string, unknown>>) {
+  if (rows.length === 0) return `No hay resultados para /${command}.`;
   const lines = [`/${command}: ${rows.length} resultado(s).`];
   for (const row of rows.slice(0, 20)) {
     const orderNumber = typeof row.order_number === "string" ? row.order_number : "ORD-?";
@@ -270,8 +396,184 @@ function buildOrderQuerySummary(command: (typeof ORDER_QUERY_COMMANDS)[number], 
   return lines.join("\n");
 }
 
+function buildFiscalSummary(rows: Array<Record<string, unknown>>) {
+  if (rows.length === 0) return "No hay operaciones fiscales pendientes.";
+  const lines = ["Operaciones fiscales pendientes:"];
+  for (const row of rows.slice(0, 20)) {
+    const kind = typeof row.kind === "string" ? row.kind : "operacion";
+    const ref = typeof row.reference === "string" ? row.reference : "-";
+    const customer = typeof row.customer_name === "string" ? row.customer_name : "-";
+    const amount = typeof row.amount === "string" || typeof row.amount === "number" ? `$${row.amount}` : "-";
+    lines.push(`- ${kind} | ${ref} | ${customer} | ${amount}`);
+  }
+  return lines.join("\n");
+}
+
+async function handleQuotationCommand(interaction: ChatInputCommandInteraction, config: BotConfig) {
+  const command = interaction.commandName as QuotationSelectionCommand;
+  const quotationNumber = interaction.options.getString("numero_cotizacion", false)?.trim();
+  const phone = interaction.options.getString("telefono", false)?.trim();
+  const reason = interaction.options.getString("motivo", false)?.trim();
+  const sendChannel = interaction.options.getString("canal", false) as "whatsapp" | "email" | "discord_dm" | null;
+  const invoicePlanMode =
+    (interaction.options.getString("modo", false) as "single" | "split_two" | null) ?? "single";
+  const splitATotal = interaction.options.getNumber("monto_a", false) ?? undefined;
+  const splitBTotal = interaction.options.getNumber("monto_b", false) ?? undefined;
+
+  if (!quotationNumber && !phone) {
+    await interaction.reply({
+      content: "Ingresa `numero_cotizacion` o `telefono` para buscar cotizaciones.",
+      ephemeral: true
+    });
+    return true;
+  }
+
+  if (command === "crear_factura" && invoicePlanMode === "split_two" && (splitATotal === undefined || splitBTotal === undefined)) {
+    await interaction.reply({
+      content: "Para split A/B debes enviar `monto_a` y `monto_b`.",
+      ephemeral: true
+    });
+    return true;
+  }
+
+  await interaction.deferReply({ ephemeral: true });
+
+  try {
+    const lookup = await lookupQuotations({
+      payload: {
+        command,
+        customer: phone ? { phone } : undefined,
+        quotation: quotationNumber ? { number: quotationNumber } : undefined,
+        discord: discordPayload(interaction),
+        source: "discord"
+      },
+      timeoutMs: config.n8nWebhookTimeoutMs,
+      url: config.n8nQuotationLookupWebhookUrl
+    });
+
+    if (!lookup.ok) {
+      await interaction.editReply(lookup.message ?? "No pude consultar cotizaciones.");
+      return true;
+    }
+
+    const quotations = lookup.quotations ?? [];
+    if (quotations.length === 0) {
+      await interaction.editReply("No hay cotizaciones disponibles para esa busqueda.");
+      return true;
+    }
+
+    if (quotationNumber) {
+      const selected = quotations.find((q) => matchesQuotation(quotationNumber, q));
+      if (!selected) {
+        await interaction.editReply(`No encontre la cotizacion "${quotationNumber}" en los resultados.`);
+        return true;
+      }
+
+      const action = await executeQuotationAction({
+        payload: {
+          command,
+          discord: discordPayload(interaction),
+          quotation: { id: selected.id },
+          invoice_plan: command === "crear_factura" ? { mode: invoicePlanMode, split_a_total: splitATotal, split_b_total: splitBTotal } : undefined,
+          send: command === "enviar_cotizacion" ? { channel: sendChannel ?? "whatsapp" } : undefined,
+          reason,
+          source: "discord"
+        },
+        timeoutMs: config.n8nWebhookTimeoutMs,
+        url: config.n8nQuotationActionWebhookUrl
+      });
+
+      await interaction.editReply(action.message ?? "Operacion de cotizacion ejecutada.");
+      return true;
+    }
+
+    if (quotations.length === 1) {
+      const action = await executeQuotationAction({
+        payload: {
+          command,
+          discord: discordPayload(interaction),
+          quotation: { id: quotations[0].id },
+          invoice_plan: command === "crear_factura" ? { mode: invoicePlanMode, split_a_total: splitATotal, split_b_total: splitBTotal } : undefined,
+          send: command === "enviar_cotizacion" ? { channel: sendChannel ?? "whatsapp" } : undefined,
+          reason,
+          source: "discord"
+        },
+        timeoutMs: config.n8nWebhookTimeoutMs,
+        url: config.n8nQuotationActionWebhookUrl
+      });
+
+      await interaction.editReply(action.message ?? "Operacion de cotizacion ejecutada.");
+      return true;
+    }
+
+    cleanupPendingActions();
+    const token = crypto.randomUUID().slice(0, 10);
+    pendingQuotationActions.set(token, {
+      command,
+      createdAt: Date.now(),
+      discord: discordPayload(interaction),
+      invoicePlanMode,
+      reason,
+      sendChannel: sendChannel ?? undefined,
+      splitATotal,
+      splitBTotal,
+      userId: interaction.user.id
+    });
+
+    const menu = new StringSelectMenuBuilder()
+      .setCustomId(customId("quotation_select", token))
+      .setPlaceholder("Selecciona la cotizacion")
+      .addOptions(
+        quotations.slice(0, 25).map((quotation) => ({
+          description: `Estado ${quotation.status ?? "-"} | total ${formatMoney(quotation.total_amount)}`.slice(0, 100),
+          label: quotationLabel(quotation),
+          value: quotation.id
+        }))
+      );
+
+    await interaction.editReply({
+      components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)],
+      content: `Selecciona la cotizacion para /${command}.`
+    });
+
+    return true;
+  } catch (error) {
+    console.error(`Fallo ${command} en n8n.`, error);
+    await interaction.editReply("No se pudo procesar la cotizacion. Revisa logs de n8n.");
+    return true;
+  }
+}
+
 export async function handleSeguimientoCommand(interaction: ChatInputCommandInteraction, config: BotConfig) {
   const command = interaction.commandName;
+
+  if (command === "operaciones_fiscales_pendientes") {
+    await interaction.deferReply({ ephemeral: true });
+    try {
+      const response = await getFiscalPendingOperations({
+        payload: {
+          command: "operaciones_fiscales_pendientes",
+          discord: discordPayload(interaction),
+          source: "discord"
+        } satisfies FiscalPendingPayload,
+        timeoutMs: config.n8nWebhookTimeoutMs,
+        url: config.n8nFiscalPendingWebhookUrl
+      });
+
+      if (!response.ok) {
+        await interaction.editReply(response.message ?? "No se pudo consultar operaciones fiscales pendientes.");
+        return true;
+      }
+
+      const rows = Array.isArray(response.rows) ? response.rows : [];
+      await interaction.editReply(response.summary ?? buildFiscalSummary(rows));
+      return true;
+    } catch (error) {
+      console.error("Fallo operaciones_fiscales_pendientes en n8n.", error);
+      await interaction.editReply("No se pudo consultar operaciones fiscales pendientes. Revisa logs de n8n.");
+      return true;
+    }
+  }
 
   if (isOrderQueryCommand(command)) {
     await interaction.deferReply({ ephemeral: true });
@@ -301,14 +603,38 @@ export async function handleSeguimientoCommand(interaction: ChatInputCommandInte
     }
   }
 
+  if (isQuotationSelectionCommand(command)) {
+    return handleQuotationCommand(interaction, config);
+  }
+
   if (!isInvoiceSelectionCommand(command)) return false;
 
-  const phone = interaction.options.getString("telefono", true).trim();
   const invoiceInput = interaction.options.getString("factura", false)?.trim();
+  const phone = interaction.options.getString("telefono", false)?.trim();
   const paymentAmount = command === "abono" ? interaction.options.getNumber("monto", true) : undefined;
   const paymentMethod = (command === "abono" || command === "deposito_diseno"
     ? interaction.options.getString("metodo", false)
     : undefined) as PaymentMethod | undefined;
+  const sendChannel =
+    command === "enviar_factura"
+      ? ((interaction.options.getString("canal", false) as "whatsapp" | "email" | "discord_dm" | null) ?? "whatsapp")
+      : undefined;
+
+  if (command !== "enviar_factura" && !phone) {
+    await interaction.reply({
+      content: "El telefono es requerido para este comando.",
+      ephemeral: true
+    });
+    return true;
+  }
+
+  if (command === "enviar_factura" && !phone && !invoiceInput) {
+    await interaction.reply({
+      content: "Ingresa `factura` o `telefono` para buscar facturas.",
+      ephemeral: true
+    });
+    return true;
+  }
 
   await interaction.deferReply({ ephemeral: true });
 
@@ -316,7 +642,8 @@ export async function handleSeguimientoCommand(interaction: ChatInputCommandInte
     const lookup = await lookupActiveInvoices({
       payload: {
         command,
-        customer: { phone },
+        customer: phone ? { phone } : undefined,
+        invoice: invoiceInput ? { number: invoiceInput } : undefined,
         discord: discordPayload(interaction),
         source: "discord"
       },
@@ -331,24 +658,27 @@ export async function handleSeguimientoCommand(interaction: ChatInputCommandInte
 
     const invoices = lookup.invoices ?? [];
     if (invoices.length === 0) {
-      await interaction.editReply(`No hay facturas activas para ${phone}.`);
+      await interaction.editReply("No hay facturas activas para esa busqueda.");
       return true;
     }
 
     if (invoiceInput) {
       const selected = invoices.find((invoice) => matchesInvoice(invoiceInput, invoice));
       if (!selected) {
-        await interaction.editReply(`No encontre la factura "${invoiceInput}" dentro de las activas de ${phone}.`);
+        await interaction.editReply(`No encontre la factura "${invoiceInput}" en los resultados activos.`);
         return true;
       }
-
-      const result = await executeAction(command, selected.id, config, interaction, { paymentAmount, paymentMethod });
+      const result = await executeAction(command, selected.id, config, interaction, { paymentAmount, paymentMethod, sendChannel });
       await interaction.editReply(result.message ?? "Operacion ejecutada.");
       return true;
     }
 
     if (invoices.length === 1) {
-      const result = await executeAction(command, invoices[0].id, config, interaction, { paymentAmount, paymentMethod });
+      const result = await executeAction(command, invoices[0].id, config, interaction, {
+        paymentAmount,
+        paymentMethod,
+        sendChannel
+      });
       await interaction.editReply(result.message ?? "Operacion ejecutada.");
       return true;
     }
@@ -361,6 +691,7 @@ export async function handleSeguimientoCommand(interaction: ChatInputCommandInte
       discord: discordPayload(interaction),
       paymentAmount: paymentAmount ?? undefined,
       paymentMethod,
+      sendChannel,
       userId: interaction.user.id
     });
 
@@ -378,7 +709,7 @@ export async function handleSeguimientoCommand(interaction: ChatInputCommandInte
     const customerName = lookup.customer?.customer_name ?? lookup.customer?.contact_name ?? "-";
     await interaction.editReply({
       components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)],
-      content: `Cliente: ${customerName}\nTelefono: ${phone}\nSelecciona una factura activa para /${command}.`
+      content: `Cliente: ${customerName}\nSelecciona una factura para /${command}.`
     });
     return true;
   } catch (error) {
@@ -392,53 +723,96 @@ export async function handleSeguimientoInteraction(interaction: Interaction, con
   if (!interaction.isStringSelectMenu()) return false;
 
   const parsed = parseCustomId(interaction.customId);
-  if (!parsed || parsed.action !== "invoice_select") return false;
+  if (!parsed) return false;
 
   cleanupPendingActions();
-  const pending = pendingInvoiceActions.get(parsed.token);
-  if (!pending) {
-    await interaction.reply({ content: "La seleccion expiro. Ejecuta el comando otra vez.", ephemeral: true });
-    return true;
+
+  if (parsed.action === "invoice_select") {
+    const pending = pendingInvoiceActions.get(parsed.token);
+    if (!pending) {
+      await interaction.reply({ content: "La seleccion expiro. Ejecuta el comando otra vez.", ephemeral: true });
+      return true;
+    }
+
+    if (pending.userId !== interaction.user.id) {
+      await interaction.reply({ content: "Solo quien inicio el comando puede seleccionar la factura.", ephemeral: true });
+      return true;
+    }
+
+    const invoiceId = interaction.values[0];
+    pendingInvoiceActions.delete(parsed.token);
+
+    try {
+      const response = await executeInvoiceAction({
+        payload: {
+          command: pending.command,
+          discord: pending.discord,
+          invoice: { id: invoiceId },
+          payment:
+            pending.paymentAmount !== undefined || pending.paymentMethod
+              ? { amount: pending.paymentAmount, method: pending.paymentMethod }
+              : undefined,
+          send: pending.sendChannel ? { channel: pending.sendChannel } : undefined,
+          source: "discord"
+        },
+        timeoutMs: config.n8nWebhookTimeoutMs,
+        url: config.n8nInvoiceActionWebhookUrl
+      });
+
+      await interaction.update({ components: [], content: response.message ?? "Operacion ejecutada." });
+      return true;
+    } catch (error) {
+      console.error("Fallo ejecutando accion de factura.", error);
+      await interaction.update({ components: [], content: "No se pudo ejecutar la accion. Revisa logs de n8n." });
+      return true;
+    }
   }
 
-  if (pending.userId !== interaction.user.id) {
-    await interaction.reply({ content: "Solo quien inicio el comando puede seleccionar la factura.", ephemeral: true });
-    return true;
+  if (parsed.action === "quotation_select") {
+    const pending = pendingQuotationActions.get(parsed.token);
+    if (!pending) {
+      await interaction.reply({ content: "La seleccion expiro. Ejecuta el comando otra vez.", ephemeral: true });
+      return true;
+    }
+
+    if (pending.userId !== interaction.user.id) {
+      await interaction.reply({ content: "Solo quien inicio el comando puede seleccionar la cotizacion.", ephemeral: true });
+      return true;
+    }
+
+    const quotationId = interaction.values[0];
+    pendingQuotationActions.delete(parsed.token);
+
+    try {
+      const response = await executeQuotationAction({
+        payload: {
+          command: pending.command,
+          discord: pending.discord,
+          quotation: { id: quotationId },
+          invoice_plan:
+            pending.command === "crear_factura"
+              ? {
+                  mode: pending.invoicePlanMode ?? "single",
+                  split_a_total: pending.splitATotal,
+                  split_b_total: pending.splitBTotal
+                }
+              : undefined,
+          send: pending.command === "enviar_cotizacion" ? { channel: pending.sendChannel ?? "whatsapp" } : undefined,
+          reason: pending.reason,
+          source: "discord"
+        },
+        timeoutMs: config.n8nWebhookTimeoutMs,
+        url: config.n8nQuotationActionWebhookUrl
+      });
+
+      await interaction.update({ components: [], content: response.message ?? "Operacion ejecutada." });
+      return true;
+    } catch (error) {
+      console.error("Fallo ejecutando accion de cotizacion.", error);
+      await interaction.update({ components: [], content: "No se pudo ejecutar la accion. Revisa logs de n8n." });
+      return true;
+    }
   }
 
-  const invoiceId = interaction.values[0];
-  pendingInvoiceActions.delete(parsed.token);
-
-  try {
-    const response = await executeInvoiceAction({
-      payload: {
-        command: pending.command,
-        discord: pending.discord,
-        invoice: { id: invoiceId },
-        payment:
-          pending.paymentAmount !== undefined || pending.paymentMethod
-            ? {
-                amount: pending.paymentAmount,
-                method: pending.paymentMethod
-              }
-            : undefined,
-        source: "discord"
-      },
-      timeoutMs: config.n8nWebhookTimeoutMs,
-      url: config.n8nInvoiceActionWebhookUrl
-    });
-
-    await interaction.update({
-      components: [],
-      content: response.message ?? "Operacion ejecutada."
-    });
-    return true;
-  } catch (error) {
-    console.error("Fallo ejecutando accion de factura.", error);
-    await interaction.update({
-      components: [],
-      content: "No se pudo ejecutar la accion. Revisa logs de n8n."
-    });
-    return true;
-  }
+  return false;
 }

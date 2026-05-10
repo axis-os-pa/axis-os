@@ -164,6 +164,9 @@ New Discord operational webhooks:
 - `POST /webhook/discord/invoice-lookup`
 - `POST /webhook/discord/invoice-action`
 - `POST /webhook/discord/order-query`
+- `POST /webhook/discord/quotation-lookup`
+- `POST /webhook/discord/quotation-action-sot`
+- `POST /webhook/discord/fiscal-pending`
 
 Cancellation rule:
 
@@ -171,3 +174,10 @@ Cancellation rule:
 - Invoice lookup only returns active invoices and excludes statuses
   `cancelled`, `cancelada`, `anulada`, and `void`.
 - A cancelled invoice stops appearing in active invoice selections.
+
+Quotation-to-invoice rule:
+
+- `/crear_factura` converts quotations to invoices directly in SOT.
+- Supports single invoice and split A/B (`AX-000123-A`, `AX-000123-B`).
+- Split validation is strict: `A + B == total quotation`.
+- On success, quotation status becomes `invoiced`.

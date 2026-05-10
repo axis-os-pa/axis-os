@@ -240,6 +240,9 @@ Nota actual de implementacion (2026-05-10):
   - `POST /webhook/discord/invoice-lookup` (telefono -> facturas activas)
   - `POST /webhook/discord/invoice-action` (aplicar abono/deposito/cancelacion/estado)
   - `POST /webhook/discord/order-query` (pendientes y listas operativas)
+  - `POST /webhook/discord/quotation-lookup` (numero/telefono -> cotizaciones)
+  - `POST /webhook/discord/quotation-action-sot` (crear_factura, descartar, recuperar, enviar cotizacion)
+  - `POST /webhook/discord/fiscal-pending` (operaciones fiscales pendientes para Odoo/Alegra)
 
 Input esperado:
 

@@ -8,10 +8,16 @@ import type {
   CreateQuotationResponse
 } from "../types/quotation.js";
 import type {
+  FiscalPendingPayload,
+  FiscalPendingResponse,
   InvoiceActionPayload,
   InvoiceActionResponse,
   InvoiceLookupPayload,
   InvoiceLookupResponse,
+  QuotationActionPayload,
+  QuotationActionResponse,
+  QuotationLookupPayload,
+  QuotationLookupResponse,
   OrderQueryPayload,
   OrderQueryResponse
 } from "../types/ops.js";
@@ -238,4 +244,28 @@ export function runOrderQuery(input: {
   url: string;
 }) {
   return postJson<OrderQueryResponse>(input.url, input.payload, input.timeoutMs);
+}
+
+export function lookupQuotations(input: {
+  payload: QuotationLookupPayload;
+  timeoutMs: number;
+  url: string;
+}) {
+  return postJson<QuotationLookupResponse>(input.url, input.payload, input.timeoutMs);
+}
+
+export function executeQuotationAction(input: {
+  payload: QuotationActionPayload;
+  timeoutMs: number;
+  url: string;
+}) {
+  return postJson<QuotationActionResponse>(input.url, input.payload, input.timeoutMs);
+}
+
+export function getFiscalPendingOperations(input: {
+  payload: FiscalPendingPayload;
+  timeoutMs: number;
+  url: string;
+}) {
+  return postJson<FiscalPendingResponse>(input.url, input.payload, input.timeoutMs);
 }
