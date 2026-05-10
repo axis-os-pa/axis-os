@@ -186,7 +186,10 @@ create table quotation_items (
   type text not null,
   quantity integer not null,
   price_tier text not null,
+  unit_price numeric(12,2),
+  line_total numeric(12,2),
   notes text,
+  metadata jsonb not null default '{}',
   created_at timestamptz not null default now()
 );
 ```
@@ -200,7 +203,7 @@ External IDs necesarios:
 
 - `odoo_sale_order_line_id`
 - `alegra_item_id` si aplica.
-- `unit_price`, `line_total` y `metadata`: Pendiente para migracion posterior si se requieren.
+- `unit_price` y `line_total` nacen de `catalog_item_prices`.
 
 ## catalog_items
 
@@ -225,10 +228,35 @@ Relaciones:
 
 - Alimenta el selector de productos/servicios de [[Discord]] via [[n8n]].
 - Valida `quotation_items.product_id`, `type` y `price_tier`.
+- Tiene precios por tier en `catalog_item_prices`.
+
+## catalog_item_prices
+
+Implementacion real: `supabase/migrations/20260510020000_create_catalog_item_prices.sql`.
+
+```sql
+create table catalog_item_prices (
+  catalog_item_id text not null references catalog_items(id),
+  price_tier text not null,
+  unit_price numeric(12,2) not null,
+  currency text not null default 'USD',
+  active boolean not null default true,
+  metadata jsonb not null default '{}',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz,
+  primary key (catalog_item_id, price_tier)
+);
+```
+
+Relaciones:
+
+- Pertenece a `catalog_items`.
+- Alimenta `quotation_items.unit_price`, `quotation_items.line_total` y los totales de `quotations`.
 
 Pendiente:
 
-- Tabla de precios por tier.
+- Revisar precios finales por tier; la semilla MVP marca `metadata.requires_review = true`.
 
 ## invoices
 

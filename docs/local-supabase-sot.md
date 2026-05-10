@@ -60,10 +60,10 @@ Validate that Supabase local received the write:
 
 ```powershell
 psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" `
-  -c "select quotation_number, customer_id, status, source, created_at from public.quotations order by created_at desc limit 5;"
+  -c "select quotation_number, customer_id, status, source, subtotal, total_amount, created_at from public.quotations order by created_at desc limit 5;"
 
 psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" `
-  -c "select q.quotation_number, qi.name, qi.quantity, qi.price_tier from public.quotations q join public.quotation_items qi on qi.quotation_id = q.id order by qi.created_at desc limit 5;"
+  -c "select q.quotation_number, qi.name, qi.quantity, qi.price_tier, qi.unit_price, qi.line_total from public.quotations q join public.quotation_items qi on qi.quotation_id = q.id order by qi.created_at desc limit 5;"
 ```
 
 ## Legacy axis-postgres
@@ -150,3 +150,9 @@ Last catalog SOT validation:
 - `POST /webhook/discord/catalog` returned 6 active catalog items from Supabase local.
 - `create-quotation` accepted `jersey-sublimado`, inserted the SOT catalog name, and created `Q-000007`.
 - `create-quotation` rejected a non-existent product id with `VALIDATION_ERROR`.
+
+Last pricing SOT validation:
+
+- `catalog_item_prices` contains MVP seed prices for tiers `D`, `C`, `B`, `A`, `S`, and `SS`.
+- `create-quotation` calculated `unit_price`, `line_total`, `subtotal`, and `total_amount` from Supabase local.
+- Validation result: `Q-000008` with total `41.00` on 2026-05-10.

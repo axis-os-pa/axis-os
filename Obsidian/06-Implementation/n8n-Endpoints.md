@@ -145,6 +145,7 @@ Estado MVP actual:
 - Prueba directa confirmada: respuesta `Q-000001` con insercion real en `quotations`, `quotation_items` y `event_bus`.
 - Idempotencia confirmada: repetir el mismo payload con la misma `idempotency_key` devolvio `Q-000006` y no creo una segunda cotizacion.
 - Validacion contra catalogo confirmada: `Q-000007` uso `public.catalog_items`; producto inexistente fue rechazado.
+- Validacion contra precios confirmada: `Q-000008` calculo `total_amount = 41.00` desde `public.catalog_item_prices`.
 
 Input real recibido desde el bot:
 
@@ -195,8 +196,9 @@ Validaciones:
 - Cada item tiene `type`, identificador, `name`, `quantity > 0` y `price_tier`.
 - `price_tier` permitido: `D`, `C`, `B`, `A`, `S`, `SS`.
 - Productos/servicios existen activos en `public.catalog_items`.
+- Precio activo existe en `public.catalog_item_prices` para `product_id` y `price_tier`.
 - Descuento permitido solo si la regla queda definida. Pendiente por definir.
-- Idempotency key no usada.
+- `idempotency_key` requerida para devolver la respuesta previa en reintentos sin crear duplicados.
 
 Tabla SOT afectada: `customers` para lookup, `quotations`, `quotation_items`, `event_bus`, `integrations_map` cuando existan IDs externos.
 
@@ -211,6 +213,7 @@ Respuesta esperada si todo sale bien:
   "ok": true,
   "quotation_id": "uuid",
   "quotation_number": "Q-000123",
+  "total_amount": "41.00",
   "message": "Cotizacion creada correctamente: Q-000123"
 }
 ```

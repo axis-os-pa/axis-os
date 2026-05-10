@@ -50,7 +50,10 @@ docker restart axis-n8n
 
 `05_axis_create_quotation_sot.json` uses `idempotency_key` to return the cached
 quotation response on duplicate submits instead of inserting another quotation.
-It validates product/service IDs and price tiers against `public.catalog_items`.
+It validates product/service IDs and price tiers against `public.catalog_items`
+and resolves prices from `public.catalog_item_prices`. n8n writes `unit_price`,
+`line_total`, `subtotal`, and `total_amount` into Supabase local, then returns
+the quotation number and total to Discord.
 
 Catalog SOT workflow:
 

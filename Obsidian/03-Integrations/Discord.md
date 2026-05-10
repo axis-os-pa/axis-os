@@ -61,6 +61,7 @@ Reglas:
 - El usuario debe poder agregar, editar y eliminar items antes de confirmar.
 - El modal de item pide cantidad y tier de precio; no pide observaciones.
 - El selector de productos/servicios viene de `public.catalog_items`.
+- Los precios y totales no los calcula Discord; vienen de [[n8n]] usando `public.catalog_item_prices`.
 
 ## Regla de integracion
 

@@ -15,6 +15,7 @@ Hub de base de datos y modelo SOT.
 
 - [[customers]]
 - [[catalog-items]]
+- [[catalog-item-prices]]
 - [[orders]]
 - [[payments]]
 - [[invoices]]

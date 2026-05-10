@@ -390,7 +390,13 @@ export async function handleCrearCotizacionInteraction(interaction: Interaction,
         }
 
         await deleteQuotationSession(sessionId);
-        await interaction.editReply(`✅ Cotizacion creada: ${response.quotation_number ?? response.quotation_id ?? "Q-XXXX"}`);
+        const total =
+          response.total_amount !== undefined && response.total_amount !== null
+            ? `\nTotal: $${Number(response.total_amount).toFixed(2)}`
+            : "";
+        await interaction.editReply(
+          `✅ Cotizacion creada: ${response.quotation_number ?? response.quotation_id ?? "Q-XXXX"}${total}`
+        );
       } catch (error) {
         await logTechnicalError(interaction.client, config, "Fallo create quotation en n8n.", error);
         await interaction.editReply("No se pudo crear la cotizacion. Revisa logs de n8n.");

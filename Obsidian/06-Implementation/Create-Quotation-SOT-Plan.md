@@ -16,6 +16,7 @@ Estado actualizado 2026-05-10: implementado y validado contra Supabase local.
 - Validacion manual desde Discord creo `Q-000005` el 2026-05-10.
 - Validacion de idempotencia creo `Q-000006` y el reintento devolvio el mismo `quotation_id`.
 - Validacion de catalogo SOT creo `Q-000007`, usando el nombre oficial desde `public.catalog_items`.
+- Validacion de precios SOT creo `Q-000008`, calculando total `41.00` desde `public.catalog_item_prices`.
 - El modal de item ya no incluye observaciones; ahora solicita cantidad y tier de precio juntos.
 
 ## Payload real recibido por n8n
@@ -65,7 +66,7 @@ Notas:
 - `discord.guild_id` puede ser `null` si Discord no lo envia, aunque para guild commands debe existir.
 - `product_id` debe existir activo en `public.catalog_items`.
 - `price_tier` permitido: `D`, `C`, `B`, `A`, `S`, `SS`.
-- El bot no envia precios todavia. Los precios deben resolverse en [[n8n]] o [[SOT]] cuando exista tabla de precios.
+- El bot no envia precios; [[n8n]] resuelve `unit_price` y `line_total` desde `public.catalog_item_prices`.
 - `notes` queda reservado en el contrato, pero el modal actual no pide observaciones del item.
 
 ## Flujo SOT-first esperado
@@ -76,7 +77,7 @@ Notas:
    - Pruebas: `#axis-bot-test`.
    - Produccion: `#cotizaciones`.
 4. Busca `customers` por `phone`.
-5. Si no existe customer, responde error `CONTACT_NOT_FOUND`.
+5. Si no existe customer, responde error `CUSTOMER_NOT_FOUND`.
 6. Valida que `quotation.items` tenga al menos un item.
 7. Valida cada item:
    - `type` en `product` o `service`.
@@ -85,6 +86,7 @@ Notas:
    - `quantity` entero mayor que cero.
    - `price_tier` en `D`, `C`, `B`, `A`, `S`, `SS`.
    - `product_id` existe en `public.catalog_items`, esta activo y permite el tier seleccionado.
+   - existe precio activo en `public.catalog_item_prices` para item y tier.
 8. Crea `quotations`.
 9. Crea `quotation_items`.
 10. Registra `event_bus` con `quotation.created`.
@@ -146,6 +148,9 @@ Campos sugeridos:
 - `status = draft`
 - `notes`
 - `created_by`
+- `subtotal`
+- `tax_total`
+- `total`
 - `total_amount`
 - `created_at`
 - `updated_at`
@@ -165,13 +170,16 @@ Campos sugeridos:
 - `name`
 - `quantity`
 - `price_tier`
+- `unit_price`
+- `line_total`
 - `notes`
+- `metadata`
 - `created_at`
 
 Notas:
 
-- La primera migracion real no guarda `unit_price` ni `line_total` todavia.
-- Los precios deben resolverse en una iteracion posterior cuando exista tabla de precios por tier.
+- `unit_price` y `line_total` se calculan en [[n8n]] desde `public.catalog_item_prices`.
+- `metadata.currency` queda guardado por linea para trazabilidad MVP.
 
 ### event_bus
 
@@ -187,6 +195,8 @@ Payload sugerido:
   "quotation_number": "Q-000123",
   "customer_id": "uuid",
   "source": "discord",
+  "subtotal": "41.00",
+  "total_amount": "41.00",
   "discord": {
     "user_id": "1234567890",
     "username": "axis_user",
@@ -219,6 +229,7 @@ Ejemplos:
   "ok": true,
   "quotation_id": "uuid",
   "quotation_number": "Q-000123",
+  "total_amount": "41.00",
   "message": "Cotizacion creada correctamente: Q-000123"
 }
 ```
@@ -251,11 +262,9 @@ Regla:
 ## Pendiente por definir
 
 - Formato final de `quotation_number`.
-- Resolucion final de precios por price tier.
-- Si `quotation_items` debe agregar `unit_price`, `line_total` o `metadata` en una migracion posterior.
+- Precios finales por tier; los precios MVP actuales son semilla y requieren revision comercial.
 - Si Alegra debe recibir cotizacion desde este flujo MVP o en una fase posterior.
 - Permisos por rol de Discord.
-- Persistencia de sesiones del wizard en Redis o Postgres.
 
 ## Relacionado
 

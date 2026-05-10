@@ -35,13 +35,12 @@ Preguntas pendientes para cerrar la especificacion construible de AXIS OS.
 
 ## Cotizaciones
 
-- Fuente final del catalogo de productos y servicios.
-- Tabla final de items de cotizacion.
+- Precios finales por item y tier; las semillas MVP requieren revision comercial.
 - Reglas exactas para descuentos desde [[Discord]].
 - Si [[Alegra]] debe recibir cotizaciones siempre o solo cuando aplique fiscal/electronicamente.
 - IDs reales de `#axis-bot-test`, `#cotizaciones`, `#facturacion-abonos`, `#atencion-cliente` y `#logs-axis`.
 - Si `/crear_contacto` reemplaza a `/crear_cliente` o queda como alias.
-- Si las sesiones del wizard se persistiran en Redis o Postgres despues del MVP.
+- Si Redis queda como store definitivo del wizard o se migra a Postgres para auditoria.
 
 ## Infraestructura
 

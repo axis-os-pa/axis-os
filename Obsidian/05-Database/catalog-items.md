@@ -28,7 +28,7 @@
 - `allowed_price_tiers` solo permite `D`, `C`, `B`, `A`, `S`, `SS`.
 - El bot de [[Discord]] no usa catalogo hardcodeado; pide el catalogo a [[n8n]].
 - `create-quotation` valida `product_id`, `type` y `price_tier` contra esta tabla.
-- Los precios todavia no viven aqui; falta tabla de precios por tier.
+- Los precios viven en [[catalog-item-prices]] para separar catalogo de reglas de precio.
 
 ## Items MVP
 
@@ -42,6 +42,7 @@
 ## Relacionado
 
 - [[Database-Schema-Index]]
+- [[catalog-item-prices]]
 - [[Discord]]
 - [[n8n]]
 - [[Create-Quotation-SOT-Plan]]

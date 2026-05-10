@@ -10,6 +10,7 @@ import {
   numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -279,6 +280,8 @@ export const quotationItems = pgTable(
     type: text("type").notNull(),
     quantity: integer("quantity").notNull(),
     priceTier: text("price_tier").notNull(),
+    unitPrice: numeric("unit_price", { precision: 12, scale: 2 }),
+    lineTotal: numeric("line_total", { precision: 12, scale: 2 }),
     notes: text("notes"),
     metadata: jsonb("metadata").$type<Record<string, unknown>>().default(sql`'{}'::jsonb`).notNull(),
     ...timestamps
@@ -290,6 +293,8 @@ export const quotationItems = pgTable(
     check("quotation_items_type_check", sql`${table.type} in ('product', 'service')`),
     check("quotation_items_quantity_check", sql`${table.quantity} > 0`),
     check("quotation_items_price_tier_check", sql`${table.priceTier} in ('D', 'C', 'B', 'A', 'S', 'SS')`),
+    check("quotation_items_unit_price_non_negative", sql`${table.unitPrice} is null or ${table.unitPrice} >= 0`),
+    check("quotation_items_line_total_non_negative", sql`${table.lineTotal} is null or ${table.lineTotal} >= 0`),
     check("quotation_items_metadata_object", sql`jsonb_typeof(${table.metadata}) = 'object'`)
   ]
 );
@@ -322,6 +327,31 @@ export const catalogItems = pgTable(
       sql`${table.allowedPriceTiers} <@ array['D', 'C', 'B', 'A', 'S', 'SS']`
     ),
     check("catalog_items_metadata_object", sql`jsonb_typeof(${table.metadata}) = 'object'`)
+  ]
+);
+
+export const catalogItemPrices = pgTable(
+  "catalog_item_prices",
+  {
+    catalogItemId: text("catalog_item_id")
+      .notNull()
+      .references(() => catalogItems.id, { onDelete: "restrict" }),
+    priceTier: text("price_tier").notNull(),
+    unitPrice: numeric("unit_price", { precision: 12, scale: 2 }).notNull(),
+    currency: text("currency").default("USD").notNull(),
+    active: boolean("active").default(true).notNull(),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().default(sql`'{}'::jsonb`).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true })
+  },
+  (table) => [
+    primaryKey({ columns: [table.catalogItemId, table.priceTier] }),
+    index("catalog_item_prices_active_idx").on(table.catalogItemId, table.priceTier),
+    check("catalog_item_prices_price_tier_check", sql`${table.priceTier} in ('D', 'C', 'B', 'A', 'S', 'SS')`),
+    check("catalog_item_prices_unit_price_non_negative", sql`${table.unitPrice} >= 0`),
+    check("catalog_item_prices_currency_not_blank", sql`length(trim(${table.currency})) > 0`),
+    check("catalog_item_prices_metadata_object", sql`jsonb_typeof(${table.metadata}) = 'object'`)
   ]
 );
 

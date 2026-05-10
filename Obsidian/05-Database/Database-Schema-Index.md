@@ -78,6 +78,32 @@ Relaciones:
 
 - `quotation_items.product_id` usa `catalog_items.id`.
 - [[n8n]] valida items de cotizacion contra esta tabla antes de escribir en [[SOT]].
+- `catalog_item_prices.catalog_item_id` referencia esta tabla para resolver precios por tier.
+
+Plataformas relacionadas:
+
+- [[Discord]]
+- [[n8n]]
+
+## catalog_item_prices
+
+Descripcion: precios por item de catalogo y tier para cotizaciones.
+
+Migracion real: `supabase/migrations/20260510020000_create_catalog_item_prices.sql`.
+
+Campos principales:
+
+- `catalog_item_id`
+- `price_tier`
+- `unit_price`
+- `currency`
+- `active`
+- `metadata`
+
+Relaciones:
+
+- Pertenece a `catalog_items`.
+- [[n8n]] usa esta tabla para calcular `quotation_items.unit_price`, `quotation_items.line_total` y totales de `quotations`.
 
 Plataformas relacionadas:
 
@@ -204,7 +230,10 @@ Campos principales sugeridos:
 - `type`
 - `quantity`
 - `price_tier`
+- `unit_price`
+- `line_total`
 - `notes`
+- `metadata`
 - `created_at`
 
 Relaciones:
