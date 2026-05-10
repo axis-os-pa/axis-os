@@ -1,0 +1,118 @@
+[
+  {
+    "id": "AXISQuotationLookup01",
+    "name": "AXIS - Discord - Quotation Lookup",
+    "active": true,
+    "nodes": [
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "discord/quotation-lookup",
+          "responseMode": "responseNode",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.1,
+        "position": [
+          0,
+          0
+        ],
+        "id": "f993f420-7f13-4900-b43b-c1d948888f6d",
+        "name": "Webhook",
+        "webhookId": "9cbb5668-36eb-46c2-8cb0-67ce0ed18038"
+      },
+      {
+        "parameters": {
+          "jsCode": "const payload = $json.body ?? $json;\nconst payloadJson = JSON.stringify(payload);\nreturn [{ json: { payload, payload_base64: Buffer.from(payloadJson, 'utf8').toString('base64') } }];"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          240,
+          0
+        ],
+        "id": "6f78dd47-c02c-43c9-95eb-8df286b3f858",
+        "name": "Prepare payload"
+      },
+      {
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "WITH input AS (\n  SELECT convert_from(decode('{{ $json.payload_base64 }}', 'base64'), 'UTF8')::jsonb AS payload\n),\nnormalized AS (\n  SELECT\n    payload,\n    lower(trim(coalesce(payload->>'command', ''))) AS command,\n    nullif(trim(payload #>> '{quotation,number}'), '') AS quotation_number,\n    nullif(trim(payload #>> '{customer,phone}'), '') AS phone,\n    regexp_replace(coalesce(payload #>> '{customer,phone}', ''), '[^0-9]', '', 'g') AS phone_digits\n  FROM input\n),\nquotation_rows AS (\n  SELECT\n    q.id,\n    q.quotation_number,\n    q.status,\n    coalesce(q.total_amount, q.total) AS total_amount,\n    c.customer_name,\n    c.phone,\n    q.created_at\n  FROM public.quotations q\n  JOIN public.customers c ON c.id = q.customer_id\n  JOIN normalized n ON true\n  WHERE (\n    (\n      n.quotation_number IS NOT NULL\n      AND lower(trim(q.quotation_number)) = lower(trim(n.quotation_number))\n    ) OR (\n      n.quotation_number IS NULL\n      AND n.phone IS NOT NULL\n      AND (\n        c.phone = n.phone\n        OR regexp_replace(c.phone, '[^0-9]', '', 'g') = n.phone_digits\n      )\n    ) OR (\n      n.quotation_number IS NULL\n      AND n.phone IS NULL\n    )\n  )\n  AND (\n    (n.command = 'crear_factura' AND lower(trim(q.status)) NOT IN ('invoiced', 'discarded'))\n    OR (n.command = 'recuperar_cotizacion' AND lower(trim(q.status)) IN ('discarded', 'invoiced'))\n    OR (n.command = 'descartar_cotizacion' AND lower(trim(q.status)) <> 'invoiced')\n    OR n.command = 'enviar_cotizacion'\n    OR n.command = ''\n    OR n.command NOT IN ('crear_factura', 'recuperar_cotizacion', 'descartar_cotizacion', 'enviar_cotizacion')\n  )\n  ORDER BY q.created_at DESC\n  LIMIT 30\n),\nquotations_json AS (\n  SELECT coalesce(\n    jsonb_agg(\n      jsonb_build_object(\n        'id', q.id,\n        'quotation_number', q.quotation_number,\n        'status', q.status,\n        'total_amount', q.total_amount,\n        'customer_name', q.customer_name,\n        'phone', q.phone\n      ) ORDER BY q.created_at DESC\n    ),\n    '[]'::jsonb\n  ) AS quotations\n  FROM quotation_rows q\n)\nSELECT\n  true AS ok,\n  null::text AS code,\n  CASE\n    WHEN jsonb_array_length(qj.quotations) = 0 THEN 'No hay cotizaciones disponibles para esa busqueda.'\n    ELSE 'Cotizaciones encontradas.'\n  END AS message,\n  qj.quotations AS quotations\nFROM quotations_json qj;",
+          "options": {
+            "queryBatching": "single"
+          }
+        },
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 2.6,
+        "position": [
+          500,
+          0
+        ],
+        "id": "eec8ae1e-66de-4aee-a183-1e4a01f6dcf8",
+        "name": "Lookup quotations",
+        "credentials": {
+          "postgres": {
+            "id": "AXISLOCALPG01",
+            "name": "AXIS Local Supabase Postgres"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "={{ JSON.stringify($json) }}",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5,
+        "position": [
+          760,
+          0
+        ],
+        "id": "6691df9b-4e23-4f23-a2f4-98df3afed4da",
+        "name": "Respond"
+      }
+    ],
+    "connections": {
+      "Webhook": {
+        "main": [
+          [
+            {
+              "node": "Prepare payload",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Prepare payload": {
+        "main": [
+          [
+            {
+              "node": "Lookup quotations",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Lookup quotations": {
+        "main": [
+          [
+            {
+              "node": "Respond",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "binaryMode": "separate"
+    },
+    "pinData": {},
+    "tags": []
+  }
+]

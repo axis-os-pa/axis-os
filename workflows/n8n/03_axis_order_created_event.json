@@ -1,0 +1,215 @@
+[
+  {
+    "id": "Su3cDPzMx3CXlIRJ",
+    "name": "03_axis_order_created_event",
+    "active": true,
+    "nodes": [
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "axis-order-created",
+          "responseMode": "responseNode",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.1,
+        "position": [
+          0,
+          0
+        ],
+        "id": "5aeea232-9a2b-4b91-a3a6-b2d15c58cca1",
+        "name": "Webhook",
+        "webhookId": "889aa14f-e707-4dc8-9358-aa857354bf83"
+      },
+      {
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "b6dff77f-db2b-4c2a-ab86-1dea5caf1dbe",
+                "name": "event_type",
+                "value": "={{$json.event_type}}",
+                "type": "string"
+              },
+              {
+                "id": "f47e1f83-020a-4f15-b5e0-cc4a6bb863b1",
+                "name": "order_id",
+                "value": "={{$json.payload.order_id}}",
+                "type": "string"
+              },
+              {
+                "id": "5c90d256-51f4-482d-8b32-5d129678be87",
+                "name": "customer_id",
+                "value": "={{$json.payload.customer_id}}",
+                "type": "string"
+              },
+              {
+                "id": "20a46857-084d-4088-9d8d-3e17b6ae12d0",
+                "name": "source",
+                "value": "n8n",
+                "type": "string"
+              },
+              {
+                "id": "53f6dc55-5b2b-404f-85c3-f3f008ff3633",
+                "name": "recived_at",
+                "value": "={{$now}}",
+                "type": "string"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.4,
+        "position": [
+          208,
+          0
+        ],
+        "id": "d55fcbae-d14a-4340-8f5a-93c5f0056be4",
+        "name": "Edit Fields"
+      },
+      {
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "{\n  \"ok\": true,\n  \"message\": \"order.created received by AXIS n8n\",\n  \"event_type\": \"order.created\"\n}",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5,
+        "position": [
+          832,
+          0
+        ],
+        "id": "19a66686-330f-42ae-bab8-ff75fd3f19e4",
+        "name": "Respond to Webhook"
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 3
+            },
+            "conditions": [
+              {
+                "id": "7b5c7f80-7b48-4247-b9cf-3c5aa3e4d925",
+                "leftValue": "={{$json.event_type}}",
+                "rightValue": "order.created",
+                "operator": {
+                  "type": "string",
+                  "operation": "equals",
+                  "name": "filter.operator.equals"
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          416,
+          0
+        ],
+        "id": "b4e4e767-8100-4357-b6fc-998c6523219e",
+        "name": "If"
+      },
+      {
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "d7d9bf85-8bb2-4499-b2cb-9bd5aa6fb1a7",
+                "name": "title",
+                "value": "Nueva orden creada",
+                "type": "string"
+              },
+              {
+                "id": "a7dc3783-ccfd-4ce6-899a-11c84faed9d8",
+                "name": "order_id",
+                "value": "={{$json.order_id}}",
+                "type": "string"
+              },
+              {
+                "id": "3cd60c1d-5d4a-4538-8c0d-3ed07b8ab428",
+                "name": "customer_id",
+                "value": "={{$json.customer_id}}",
+                "type": "string"
+              },
+              {
+                "id": "c347bb9c-8e20-4811-a5e0-5f6ce0c52921",
+                "name": "message",
+                "value": "Orden recibida por AXIS OS y lista para futuras automatizaciones.",
+                "type": "string"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.4,
+        "position": [
+          624,
+          0
+        ],
+        "id": "637460ae-ffc5-4122-866b-c3a5fe22b7f6",
+        "name": "Build notification message"
+      }
+    ],
+    "connections": {
+      "Webhook": {
+        "main": [
+          [
+            {
+              "node": "Edit Fields",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Edit Fields": {
+        "main": [
+          [
+            {
+              "node": "If",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "If": {
+        "main": [
+          [
+            {
+              "node": "Build notification message",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build notification message": {
+        "main": [
+          [
+            {
+              "node": "Respond to Webhook",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "binaryMode": "separate"
+    },
+    "pinData": {},
+    "tags": []
+  }
+]

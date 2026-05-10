@@ -1,0 +1,118 @@
+[
+  {
+    "id": "AinmjuSwkaNOrnoY",
+    "name": "AXIS - Discord - Quotation Contact Lookup",
+    "active": true,
+    "nodes": [
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "discord/quotation-contact-lookup",
+          "responseMode": "responseNode",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.1,
+        "position": [
+          0,
+          0
+        ],
+        "id": "ec99c189-4f40-41ad-af92-5d34911ee07c",
+        "name": "Webhook",
+        "webhookId": "fdb69ef0-62b1-4e39-ac83-4c87976728d3"
+      },
+      {
+        "parameters": {
+          "jsCode": "const payload = $json.body ?? $json;\nconst payloadJson = JSON.stringify(payload);\nreturn [{ json: { payload, payload_base64: Buffer.from(payloadJson, 'utf8').toString('base64') } }];"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          240,
+          0
+        ],
+        "id": "dd580d4f-02e1-4517-a88a-af298d66e685",
+        "name": "Prepare payload"
+      },
+      {
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "WITH input AS (\n  SELECT convert_from(decode('{{ $json.payload_base64 }}', 'base64'), 'UTF8')::jsonb AS payload\n),\nnormalized AS (\n  SELECT\n    nullif(trim(payload #>> '{customer,phone}'), '') AS phone,\n    regexp_replace(coalesce(payload #>> '{customer,phone}', ''), '[^0-9]', '', 'g') AS phone_digits\n  FROM input\n),\ncustomer_match AS (\n  SELECT c.*\n  FROM public.customers c\n  CROSS JOIN normalized n\n  WHERE n.phone IS NOT NULL\n    AND (\n      c.phone = n.phone\n      OR regexp_replace(c.phone, '[^0-9]', '', 'g') = n.phone_digits\n    )\n  ORDER BY CASE WHEN c.phone = n.phone THEN 0 ELSE 1 END, c.updated_at DESC\n  LIMIT 1\n)\nSELECT\n  exists(select 1 from customer_match) AS ok,\n  exists(select 1 from customer_match) AS exists,\n  CASE\n    WHEN (select phone from normalized) IS NULL THEN 'VALIDATION_ERROR'\n    WHEN NOT exists(select 1 from customer_match) THEN 'CUSTOMER_NOT_FOUND'\n    ELSE null\n  END AS code,\n  CASE\n    WHEN (select phone from normalized) IS NULL THEN 'El telefono es obligatorio.'\n    WHEN NOT exists(select 1 from customer_match) THEN 'Cliente no encontrado. Usa /crear_contacto primero.'\n    ELSE 'Contacto encontrado.'\n  END AS message,\n  CASE\n    WHEN exists(select 1 from customer_match) THEN (\n      SELECT jsonb_build_object(\n        'id', id,\n        'customer_name', customer_name,\n        'contact_name', contact_name,\n        'phone', phone,\n        'email', email\n      )\n      FROM customer_match\n    )\n    ELSE null\n  END AS customer;",
+          "options": {
+            "queryBatching": "single"
+          }
+        },
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 2.6,
+        "position": [
+          520,
+          0
+        ],
+        "id": "5ebc5225-2ec3-45f0-99a1-f32a3937fecf",
+        "name": "Lookup contact in SOT",
+        "credentials": {
+          "postgres": {
+            "id": "AXISLOCALPG01",
+            "name": "AXIS Local Supabase Postgres"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "={{ JSON.stringify($json) }}",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5,
+        "position": [
+          800,
+          0
+        ],
+        "id": "e5eb1e9b-c698-444d-bdfb-3f8f2c031b44",
+        "name": "Respond to Webhook"
+      }
+    ],
+    "connections": {
+      "Webhook": {
+        "main": [
+          [
+            {
+              "node": "Prepare payload",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Prepare payload": {
+        "main": [
+          [
+            {
+              "node": "Lookup contact in SOT",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Lookup contact in SOT": {
+        "main": [
+          [
+            {
+              "node": "Respond to Webhook",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "binaryMode": "separate"
+    },
+    "pinData": {},
+    "tags": []
+  }
+]

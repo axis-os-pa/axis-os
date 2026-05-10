@@ -1,0 +1,118 @@
+[
+  {
+    "id": "AXISCreateContact01",
+    "name": "AXIS - Discord - Create Contact",
+    "active": true,
+    "nodes": [
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "discord/create-contact",
+          "responseMode": "responseNode",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.1,
+        "position": [
+          0,
+          0
+        ],
+        "id": "9fc8c342-73bb-48f5-96d9-ad8bc8693c99",
+        "name": "Webhook",
+        "webhookId": "8b6ea93e-0484-48f3-b547-d37d38d6e5b2"
+      },
+      {
+        "parameters": {
+          "jsCode": "const payload = $json.body ?? $json;\nconst payloadJson = JSON.stringify(payload);\nreturn [{ json: { payload, payload_base64: Buffer.from(payloadJson, 'utf8').toString('base64') } }];"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          240,
+          0
+        ],
+        "id": "f89c8a5c-e85f-423a-ad9f-2c6e6c15e4b5",
+        "name": "Prepare payload"
+      },
+      {
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "WITH input AS (\n  SELECT convert_from(decode('{{ $json.payload_base64 }}', 'base64'), 'UTF8')::jsonb AS payload\n),\nnormalized AS (\n  SELECT\n    nullif(trim(payload #>> '{customer,customer_name}'), '') AS customer_name,\n    coalesce(nullif(trim(payload #>> '{customer,contact_name}'), ''), nullif(trim(payload #>> '{customer,customer_name}'), '')) AS contact_name,\n    nullif(trim(payload #>> '{customer,phone}'), '') AS phone,\n    nullif(trim(payload #>> '{customer,email}'), '') AS email,\n    nullif(trim(payload #>> '{customer,notes}'), '') AS notes,\n    payload\n  FROM input\n),\nvalidation AS (\n  SELECT\n    customer_name IS NOT NULL AS has_customer_name,\n    phone IS NOT NULL AS has_phone\n  FROM normalized\n),\nexisting AS (\n  SELECT c.id\n  FROM public.customers c\n  JOIN normalized n ON c.phone = n.phone\n  LIMIT 1\n),\nupserted AS (\n  INSERT INTO public.customers (customer_name, contact_name, phone, email, notes)\n  SELECT n.customer_name, n.contact_name, n.phone, n.email, n.notes\n  FROM normalized n\n  CROSS JOIN validation v\n  WHERE v.has_customer_name AND v.has_phone\n  ON CONFLICT (phone) DO UPDATE SET\n    customer_name = excluded.customer_name,\n    contact_name = excluded.contact_name,\n    email = excluded.email,\n    notes = excluded.notes,\n    updated_at = now()\n  RETURNING id, customer_name, contact_name, phone, email, notes\n),\ncreated_event AS (\n  INSERT INTO public.event_bus (event_type, aggregate_type, aggregate_id, entity_type, entity_id, source, payload, status)\n  SELECT\n    CASE WHEN exists(select 1 from existing) THEN 'customer.updated'::public.axis_event_type ELSE 'customer.created'::public.axis_event_type END,\n    'customer',\n    u.id,\n    'customer',\n    u.id,\n    'discord',\n    n.payload || jsonb_build_object('customer_id', u.id, 'created', NOT exists(select 1 from existing)),\n    'pending'\n  FROM upserted u\n  CROSS JOIN normalized n\n  RETURNING id\n)\nSELECT\n  CASE WHEN NOT v.has_customer_name THEN false WHEN NOT v.has_phone THEN false ELSE true END AS ok,\n  CASE WHEN NOT v.has_customer_name THEN 'VALIDATION_ERROR' WHEN NOT v.has_phone THEN 'VALIDATION_ERROR' ELSE null END AS code,\n  CASE WHEN NOT v.has_customer_name THEN 'El nombre del cliente es obligatorio.' WHEN NOT v.has_phone THEN 'El telefono es obligatorio.' WHEN exists(select 1 from existing) THEN 'Contacto actualizado en Supabase local.' ELSE 'Contacto creado en Supabase local.' END AS message,\n  NOT exists(select 1 from existing) AS created,\n  jsonb_build_object(\n    'id', u.id,\n    'customer_name', u.customer_name,\n    'contact_name', u.contact_name,\n    'phone', u.phone,\n    'email', u.email\n  ) AS customer\nFROM validation v\nLEFT JOIN upserted u ON true;",
+          "options": {
+            "queryBatching": "single"
+          }
+        },
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 2.6,
+        "position": [
+          520,
+          0
+        ],
+        "id": "729a139a-f527-4046-897d-8774b8f8d5f6",
+        "name": "Create contact in SOT",
+        "credentials": {
+          "postgres": {
+            "id": "AXISLOCALPG01",
+            "name": "AXIS Local Supabase Postgres"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "={{ JSON.stringify($json) }}",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5,
+        "position": [
+          800,
+          0
+        ],
+        "id": "2ecb4d3a-63b8-4062-9fa8-ff85a22bfc9a",
+        "name": "Respond to Webhook"
+      }
+    ],
+    "connections": {
+      "Webhook": {
+        "main": [
+          [
+            {
+              "node": "Prepare payload",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Prepare payload": {
+        "main": [
+          [
+            {
+              "node": "Create contact in SOT",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Create contact in SOT": {
+        "main": [
+          [
+            {
+              "node": "Respond to Webhook",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "binaryMode": "separate"
+    },
+    "pinData": {},
+    "tags": []
+  }
+]
