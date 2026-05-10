@@ -165,8 +165,8 @@ Reglas:
 - A futuro, la sesion temporal debe guardarse en Redis o Postgres.
 - Implementacion MVP inicial: productos y servicios mock se muestran en un mismo selector desde el boton `Agregar producto`.
 - Si el contacto no existe, no se crea cotizacion y se pide usar `/crear_contacto` primero.
-- Catalogo final de productos/servicios: Pendiente por definir.
-- Fuente final de price tiers `D/C/B/A/S/SS`: Pendiente por definir.
+- Catalogo final de productos/servicios: `public.catalog_items` en Supabase local.
+- Fuente final de price tiers `D/C/B/A/S/SS`: `public.catalog_item_prices` por prenda/tier.
 - Reglas de descuento: Pendiente por definir.
 
 Payload final hacia [[n8n]]:

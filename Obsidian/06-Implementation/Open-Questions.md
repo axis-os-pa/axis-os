@@ -35,7 +35,7 @@ Preguntas pendientes para cerrar la especificacion construible de AXIS OS.
 
 ## Cotizaciones
 
-- Precios finales por item y tier; las semillas MVP requieren revision comercial.
+- Matriz final de precios por prenda/tier para cargar en `catalog_item_prices` y quitar `requires_review`.
 - Reglas exactas para descuentos desde [[Discord]].
 - Si [[Alegra]] debe recibir cotizaciones siempre o solo cuando aplique fiscal/electronicamente.
 - IDs reales de `#axis-bot-test`, `#cotizaciones`, `#facturacion-abonos`, `#atencion-cliente` y `#logs-axis`.

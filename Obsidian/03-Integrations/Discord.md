@@ -78,7 +78,7 @@ Discord -> n8n -> SOT -> sync
 - Permisos por canal.
 - Roles autorizados para comandos criticos.
 - Formato final de respuestas de comandos.
-- Fuente final de price tiers `D/C/B/A/S/SS`.
+- Fuente de price tiers `D/C/B/A/S/SS`: `public.catalog_item_prices` por prenda/tier en Supabase local.
 - Si `/crear_contacto` reemplaza o queda como alias de `/crear_cliente`.
 - Si las sesiones deben pasar de Redis a Postgres cuando haya auditoria formal.
 
