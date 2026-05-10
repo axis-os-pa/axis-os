@@ -1,0 +1,119 @@
+# Local Supabase SOT
+
+Supabase local is the official AXIS Source of Truth for development.
+
+## Connections
+
+- Windows/host: `postgresql://postgres:postgres@127.0.0.1:54322/postgres`
+- Docker containers on the Supabase network: `postgresql://postgres:postgres@supabase_db_axis-os:5432/postgres`
+- n8n credential: `AXIS Local Supabase Postgres`
+
+Start order:
+
+```powershell
+supabase start
+docker compose up -d redis n8n
+```
+
+`axis-n8n` is attached to the external Docker network `supabase_network_axis-os`
+so it can resolve `supabase_db_axis-os`.
+
+## Verify n8n to Supabase DB
+
+From Windows, after Docker Desktop and Supabase are running:
+
+```powershell
+docker exec axis-n8n getent hosts supabase_db_axis-os
+docker exec axis-n8n nc -vz supabase_db_axis-os 5432
+```
+
+If `nc` is not available in the n8n image, use a temporary Postgres client on the
+same network:
+
+```powershell
+docker run --rm --network supabase_network_axis-os postgres:17 `
+  psql "postgresql://postgres:postgres@supabase_db_axis-os:5432/postgres" `
+  -c "select current_database(), current_user;"
+```
+
+## Validate create-quotation
+
+Apply migrations if needed:
+
+```powershell
+supabase db reset
+```
+
+Then restart n8n so it reloads the updated credential/workflow:
+
+```powershell
+docker restart axis-n8n
+```
+
+Send the create-quotation payload to:
+
+```text
+POST http://127.0.0.1:5678/webhook/discord/create-quotation
+```
+
+Validate that Supabase local received the write:
+
+```powershell
+psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" `
+  -c "select quotation_number, customer_id, status, source, created_at from public.quotations order by created_at desc limit 5;"
+
+psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" `
+  -c "select q.quotation_number, qi.name, qi.quantity, qi.price_tier from public.quotations q join public.quotation_items qi on qi.quotation_id = q.id order by qi.created_at desc limit 5;"
+```
+
+## Legacy axis-postgres
+
+Do not delete legacy data yet. `docker/docker-compose.yml` now keeps
+`axis-postgres` behind the `legacy-postgres` profile so it does not start as the
+normal SOT.
+
+Use it only to inspect or export existing rows:
+
+```powershell
+docker compose -f docker/docker-compose.yml --profile legacy-postgres up -d postgres
+```
+
+## Export Q-000001/Q-000002 From Legacy
+
+Export only the candidate rows from `axis-postgres`:
+
+```powershell
+docker exec axis-postgres pg_dump `
+  -U axis `
+  -d axis_os `
+  --data-only `
+  --column-inserts `
+  --table=public.quotations `
+  --where="quotation_number in ('Q-000001','Q-000002')" `
+  > legacy-quotations-q000001-q000002.sql
+
+docker exec axis-postgres pg_dump `
+  -U axis `
+  -d axis_os `
+  --data-only `
+  --column-inserts `
+  --table=public.quotation_items `
+  --where="quotation_id in (select id from public.quotations where quotation_number in ('Q-000001','Q-000002'))" `
+  > legacy-quotation-items-q000001-q000002.sql
+```
+
+Review the SQL before importing. If the related `customer_id` values do not exist
+in Supabase local, export/import those customers first or map the quotation rows
+to the matching Supabase customer IDs manually.
+
+Import into Supabase local only after review:
+
+```powershell
+psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" `
+  -f legacy-quotations-q000001-q000002.sql
+
+psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" `
+  -f legacy-quotation-items-q000001-q000002.sql
+```
+
+Odoo and Alegra stay disconnected for this step.

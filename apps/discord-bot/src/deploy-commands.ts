@@ -1,10 +1,11 @@
 import { REST, Routes } from "discord.js";
+import { crearContactoCommand } from "./commands/crear_contacto.js";
 import { crearCotizacionCommand } from "./commands/crear_cotizacion.js";
 import { loadConfig } from "./config.js";
 
 const config = loadConfig();
 const rest = new REST({ version: "10" }).setToken(config.discordToken);
-const commands = [crearCotizacionCommand.toJSON()];
+const commands = [crearContactoCommand.toJSON(), crearCotizacionCommand.toJSON()];
 
 if (!config.discordGuildId) {
   throw new Error("DISCORD_GUILD_ID es requerido para registrar guild commands en desarrollo.");

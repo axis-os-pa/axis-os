@@ -56,6 +56,38 @@ export type ContactLookupPayload = {
   source: "discord";
 };
 
+export type CreateContactPayload = {
+  command: "crear_contacto";
+  customer: {
+    contact_name: string;
+    customer_name: string;
+    email?: string;
+    notes?: string;
+    phone: string;
+  };
+  discord: DiscordActorPayload;
+  source: "discord";
+};
+
+export type CreateContactResponse =
+  | {
+      created: boolean;
+      customer?: {
+        contact_name?: string;
+        customer_name?: string;
+        email?: string;
+        id?: string;
+        phone?: string;
+      };
+      message?: string;
+      ok: true;
+    }
+  | {
+      code?: string;
+      message?: string;
+      ok: false;
+    };
+
 export type ContactLookupResponse =
   | {
       customer: {

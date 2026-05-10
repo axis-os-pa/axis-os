@@ -7,6 +7,7 @@ export type BotConfig = {
   discordQuotationsChannelId?: string;
   discordTestChannelId?: string;
   discordToken: string;
+  n8nCreateContactWebhookUrl: string;
   n8nCreateQuotationWebhookUrl: string;
   n8nQuotationContactLookupWebhookUrl: string;
   n8nWebhookTimeoutMs: number;
@@ -42,6 +43,9 @@ export function loadConfig(): BotConfig {
     discordQuotationsChannelId: optionalEnv("DISCORD_QUOTATIONS_CHANNEL_ID"),
     discordTestChannelId: optionalEnv("DISCORD_TEST_CHANNEL_ID"),
     discordToken: requiredEnv("DISCORD_TOKEN"),
+    n8nCreateContactWebhookUrl:
+      optionalEnv("N8N_CREATE_CONTACT_WEBHOOK_URL") ??
+      "http://127.0.0.1:5678/webhook/discord/create-contact",
     n8nCreateQuotationWebhookUrl:
       optionalEnv("N8N_CREATE_QUOTATION_WEBHOOK_URL") ??
       "http://127.0.0.1:5678/webhook/discord/create-quotation",

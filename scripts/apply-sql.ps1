@@ -5,7 +5,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 if (-not $env:DATABASE_URL) {
-  $env:DATABASE_URL = "postgresql://axis:axis_dev_password@localhost:5432/axis_os"
+  $env:DATABASE_URL = "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
 }
 
 if (-not (Get-Command psql -ErrorAction SilentlyContinue)) {

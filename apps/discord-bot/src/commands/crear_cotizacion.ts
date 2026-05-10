@@ -17,8 +17,6 @@ import type { BotConfig } from "../config.js";
 import { createQuotation, lookupQuotationContact } from "../services/n8n.js";
 import {
   addQuotationItem,
-  consumePendingQuotationItem,
-  createPendingQuotationItem,
   createQuotationSession,
   deleteQuotationSession,
   getQuotationSession,
@@ -144,15 +142,6 @@ function catalogRow(sessionId: string) {
   );
 }
 
-function tierRow(sessionId: string, pendingItemId: string) {
-  return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
-    new StringSelectMenuBuilder()
-      .setCustomId(customId("select_tier", sessionId, pendingItemId))
-      .setPlaceholder("Seleccionar tier de precio")
-      .addOptions(PRICE_TIERS.map((tier) => ({ label: tier, value: tier })))
-  );
-}
-
 function removeItemRow(sessionId: string) {
   const session = getQuotationSession(sessionId);
   if (!session || session.items.length === 0) return [];
@@ -211,7 +200,7 @@ function toCreateQuotationPayload(sessionId: string): CreateQuotationPayload | u
   return {
     command: "crear_cotizacion",
     customer: {
-      phone: session.contactPhone
+      phone: session.customer.phone
     },
     discord: {
       channel_id: session.channelId,
@@ -403,45 +392,21 @@ export async function handleCrearCotizacionInteraction(interaction: Interaction,
         .setRequired(true)
         .setStyle(TextInputStyle.Short);
 
-      const notes = new TextInputBuilder()
-        .setCustomId("notes")
-        .setLabel("Observaciones del item")
-        .setRequired(false)
-        .setStyle(TextInputStyle.Paragraph);
+      const priceTier = new TextInputBuilder()
+        .setCustomId("price_tier")
+        .setLabel("Tier de precio")
+        .setMaxLength(2)
+        .setMinLength(1)
+        .setPlaceholder("Opciones: D, C, B, A, S o SS")
+        .setRequired(true)
+        .setStyle(TextInputStyle.Short);
 
       modal.addComponents(
         new ActionRowBuilder<TextInputBuilder>().addComponents(quantity),
-        new ActionRowBuilder<TextInputBuilder>().addComponents(notes)
+        new ActionRowBuilder<TextInputBuilder>().addComponents(priceTier)
       );
 
       await interaction.showModal(modal);
-      return true;
-    }
-
-    if (parsed.action === "select_tier") {
-      const [, pendingItemId] = parsed.parts;
-      const pendingItem = consumePendingQuotationItem(pendingItemId);
-      const item = pendingItem ? findCatalogItem(pendingItem.productId) : undefined;
-      const priceTier = interaction.values[0];
-
-      if (!pendingItem || pendingItem.sessionId !== sessionId || !item || !PRICE_TIERS.includes(priceTier as (typeof PRICE_TIERS)[number])) {
-        await interaction.reply({ content: "No pude agregar ese item. Intenta de nuevo.", ephemeral: true });
-        return true;
-      }
-
-      addQuotationItem(sessionId, {
-        name: item.name,
-        notes: pendingItem.notes,
-        priceTier: priceTier as (typeof PRICE_TIERS)[number],
-        productId: item.id,
-        quantity: pendingItem.quantity,
-        type: item.type
-      });
-
-      await interaction.update({
-        components: wizardRows(sessionId),
-        content: `${item.name} agregado.\n\n${summaryText(sessionId)}`
-      });
       return true;
     }
 
@@ -461,23 +426,30 @@ export async function handleCrearCotizacionInteraction(interaction: Interaction,
     const [, productId] = parsed.parts;
     const item = findCatalogItem(productId);
     const quantity = Number(interaction.fields.getTextInputValue("quantity"));
-    const notes = interaction.fields.getTextInputValue("notes")?.trim() ?? "";
+    const priceTier = interaction.fields.getTextInputValue("price_tier").trim().toUpperCase();
 
     if (!item || !Number.isInteger(quantity) || quantity <= 0) {
       await interaction.reply({ content: "La cantidad debe ser un numero entero mayor que cero.", ephemeral: true });
       return true;
     }
 
-    const pendingItemId = createPendingQuotationItem({
-      notes,
+    if (!PRICE_TIERS.includes(priceTier as (typeof PRICE_TIERS)[number])) {
+      await interaction.reply({ content: "Tier invalido. Opciones: D, C, B, A, S o SS.", ephemeral: true });
+      return true;
+    }
+
+    addQuotationItem(sessionId, {
+      name: item.name,
+      notes: "",
+      priceTier: priceTier as (typeof PRICE_TIERS)[number],
       productId,
       quantity,
-      sessionId
+      type: item.type
     });
 
     await interaction.reply({
-      components: [tierRow(sessionId, pendingItemId)],
-      content: `Selecciona tier para ${item.name} x ${quantity}.`,
+      components: wizardRows(sessionId),
+      content: `${item.name} agregado.\n\n${summaryText(sessionId)}`,
       ephemeral: true
     });
     return true;

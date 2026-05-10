@@ -133,6 +133,7 @@ export const customers = pgTable(
   },
   (table) => [
     index("customers_customer_name_idx").on(table.customerName),
+    uniqueIndex("customers_phone_unique").on(table.phone),
     index("customers_odoo_partner_id_idx").on(table.odooPartnerId),
     index("customers_alegra_contact_id_idx").on(table.alegraContactId),
     index("customers_chatwoot_contact_id_idx").on(table.chatwootContactId),
@@ -234,28 +235,62 @@ export const quotations = pgTable(
   "quotations",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    quotationNumber: text("quotation_number"),
     customerId: uuid("customer_id")
       .notNull()
       .references(() => customers.id, { onDelete: "restrict" }),
     orderId: uuid("order_id").references((): AnyPgColumn => orders.id, { onDelete: "set null" }),
     status: text("status").notNull().default("draft"),
+    source: text("source").notNull().default("discord"),
     subtotal: numeric("subtotal", { precision: 12, scale: 2 }).default("0").notNull(),
     taxTotal: numeric("tax_total", { precision: 12, scale: 2 }).default("0").notNull(),
     total: numeric("total", { precision: 12, scale: 2 }).default("0").notNull(),
+    totalAmount: numeric("total_amount", { precision: 12, scale: 2 }),
     approvedAt: timestamp("approved_at", { withTimezone: true }),
     sentAt: timestamp("sent_at", { withTimezone: true }),
     odooQuotationId: text("odoo_quotation_id"),
     alegraQuoteId: text("alegra_quote_id"),
+    createdBy: text("created_by"),
+    notes: text("notes"),
     metadata: jsonb("metadata").$type<Record<string, unknown>>().default(sql`'{}'::jsonb`).notNull(),
     ...timestamps
   },
   (table) => [
+    uniqueIndex("quotations_quotation_number_unique").on(table.quotationNumber),
     index("quotations_customer_id_idx").on(table.customerId),
     index("quotations_order_id_idx").on(table.orderId),
     index("quotations_status_idx").on(table.status),
     check("quotations_status_not_blank", sql`length(trim(${table.status})) > 0`),
+    check("quotations_source_not_blank", sql`length(trim(${table.source})) > 0`),
     check("quotations_amounts_non_negative", sql`${table.subtotal} >= 0 and ${table.taxTotal} >= 0 and ${table.total} >= 0`),
     check("quotations_metadata_object", sql`jsonb_typeof(${table.metadata}) = 'object'`)
+  ]
+);
+
+export const quotationItems = pgTable(
+  "quotation_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    quotationId: uuid("quotation_id")
+      .notNull()
+      .references(() => quotations.id, { onDelete: "cascade" }),
+    productId: text("product_id"),
+    name: text("name").notNull(),
+    type: text("type").notNull(),
+    quantity: integer("quantity").notNull(),
+    priceTier: text("price_tier").notNull(),
+    notes: text("notes"),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().default(sql`'{}'::jsonb`).notNull(),
+    ...timestamps
+  },
+  (table) => [
+    index("quotation_items_quotation_id_idx").on(table.quotationId),
+    index("quotation_items_product_id_idx").on(table.productId),
+    check("quotation_items_name_not_blank", sql`length(trim(${table.name})) > 0`),
+    check("quotation_items_type_check", sql`${table.type} in ('product', 'service')`),
+    check("quotation_items_quantity_check", sql`${table.quantity} > 0`),
+    check("quotation_items_price_tier_check", sql`${table.priceTier} in ('D', 'C', 'B', 'A', 'S', 'SS')`),
+    check("quotation_items_metadata_object", sql`jsonb_typeof(${table.metadata}) = 'object'`)
   ]
 );
 
@@ -616,7 +651,15 @@ export const quotationsRelations = relations(quotations, ({ one, many }) => ({
     relationName: "order_quotations"
   }),
   primaryForOrders: many(orders, { relationName: "orders_primary_quotation" }),
+  items: many(quotationItems),
   invoices: many(invoices)
+}));
+
+export const quotationItemsRelations = relations(quotationItems, ({ one }) => ({
+  quotation: one(quotations, {
+    fields: [quotationItems.quotationId],
+    references: [quotations.id]
+  })
 }));
 
 export const invoicesRelations = relations(invoices, ({ one, many }) => ({

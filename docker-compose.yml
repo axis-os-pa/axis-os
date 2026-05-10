@@ -21,6 +21,9 @@ services:
       - ./docker/n8n:/home/node/.n8n
     depends_on:
       - redis
+    networks:
+      - default
+      - supabase-local
 
   axis-web:
     image: node:20
@@ -31,3 +34,8 @@ services:
     ports:
       - "3000:3000"
     command: tail -f /dev/null
+
+networks:
+  supabase-local:
+    external: true
+    name: supabase_network_axis-os

@@ -5,9 +5,11 @@ Versioned exports for local n8n.
 Current local workflows:
 
 - `01_axis_healthcheck.json`: basic local health webhook.
+- `02_axis_quotation_contact_lookup_sot.json`: receives `/crear_cotizacion` contact lookup payloads and reads customers from local Supabase SOT.
 - `03_axis_order_created_event.json`: receives `order.created` from `axis-web`.
 - `04_axis_discord_command_router.json`: receives Discord slash commands from `apps/discord-bot`.
-- `05_axis_create_quotation_sot.json`: receives `/crear_cotizacion` payloads and writes real quotations to local Postgres SOT.
+- `05_axis_create_quotation_sot.json`: receives `/crear_cotizacion` payloads and writes real quotations to local Supabase SOT.
+- `06_axis_create_contact_sot.json`: receives `/crear_contacto` payloads and upserts customers in local Supabase SOT.
 
 Local endpoints:
 
@@ -16,12 +18,14 @@ POST http://127.0.0.1:5678/webhook/axis-healthcheck
 POST http://127.0.0.1:5678/webhook/axis-order-created
 POST http://127.0.0.1:5678/webhook/axis-discord-command
 POST http://127.0.0.1:5678/webhook/discord/create-quotation
+POST http://127.0.0.1:5678/webhook/discord/create-contact
 ```
 
 SOT rule:
 
 - n8n is the validator/orchestrator.
-- Supabase/Postgres remains the source of truth.
+- Supabase local Postgres is the official source of truth.
+- Legacy `axis-postgres` must not receive new AXIS writes.
 - Discord bot and axis-web do not write external platforms directly.
 
 Import:
@@ -44,11 +48,16 @@ docker restart axis-n8n
 
 Required n8n Postgres credential:
 
-- Name: `AXIS Local Postgres`
+- Name: `AXIS Local Supabase Postgres`
 - Type: `Postgres`
-- Host from n8n container: `axis-postgres`
+- Host from n8n container: `supabase_db_axis-os`
 - Port: `5432`
-- Database: `axis_os`
-- User: `axis`
-- Password: local dev password from `docker/docker-compose.yml`
+- Host from Windows: `127.0.0.1`
+- Port from Windows: `54322`
+- Database: `postgres`
+- User: `postgres`
+- Password: `postgres`
 - SSL: disabled
+
+The local n8n SQLite credential with id `AXISLOCALPG01` has been repointed to
+`supabase_db_axis-os:5432`; restart `axis-n8n` after Supabase is running.

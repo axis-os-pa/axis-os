@@ -1,6 +1,14 @@
 # Local Database Setup
 
-Guia para levantar Postgres local de desarrollo y aplicar la primera migracion real de AXIS OS.
+Guia historica para el Postgres local legacy de AXIS OS.
+
+Estado actual: Supabase local es el SOT oficial. `axis-postgres` no debe recibir
+nuevas escrituras; solo se levanta con el perfil `legacy-postgres` para revisar o
+migrar datos antiguos como `Q-000001`/`Q-000002`.
+
+Guia operativa vigente: `docs/local-supabase-sot.md`.
+
+## Legacy axis-postgres
 
 Este entorno es solo local/dev. No usar credenciales de produccion, no conectar [[Odoo]] ni [[Alegra]], y no asumir que estos datos son fuente final fuera del entorno de pruebas.
 
@@ -150,14 +158,17 @@ Fecha: 2026-05-09
   - `email = juan@email.com`
 - Consulta de `quotations` ejecutada correctamente y devolvio 0 filas, esperado antes de conectar el workflow create-quotation.
 
-## Validacion n8n create-quotation realizada
+## Validacion historica n8n create-quotation contra legacy
 
 Fecha: 2026-05-09
 
 - Workflow importado desde `workflows/n8n/05_axis_create_quotation_sot.json`.
-- Credencial n8n usada:
+- Credencial n8n usada en ese momento:
   - Nombre: `AXIS Local Postgres`
   - Host: `axis-postgres`
+
+Estado actual: esa credencial fue reemplazada por `AXIS Local Supabase Postgres`
+apuntando a `supabase_db_axis-os:5432`.
   - Database: `axis_os`
 - Payload directo enviado a:
 

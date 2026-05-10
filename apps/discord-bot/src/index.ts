@@ -1,4 +1,5 @@
 import { Client, Events, GatewayIntentBits } from "discord.js";
+import { handleCrearContactoCommand } from "./commands/crear_contacto.js";
 import { handleCrearCotizacionCommand, handleCrearCotizacionInteraction } from "./commands/crear_cotizacion.js";
 import { loadConfig } from "./config.js";
 
@@ -15,6 +16,11 @@ client.once(Events.ClientReady, (readyClient) => {
 client.on(Events.InteractionCreate, async (interaction) => {
   try {
     if (interaction.isChatInputCommand()) {
+      if (interaction.commandName === "crear_contacto") {
+        await handleCrearContactoCommand(interaction, config);
+        return;
+      }
+
       if (interaction.commandName === "crear_cotizacion") {
         await handleCrearCotizacionCommand(interaction, config);
         return;

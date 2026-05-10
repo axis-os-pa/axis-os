@@ -1,6 +1,8 @@
 import type {
   ContactLookupPayload,
   ContactLookupResponse,
+  CreateContactPayload,
+  CreateContactResponse,
   CreateQuotationPayload,
   CreateQuotationResponse
 } from "../types/quotation.js";
@@ -149,4 +151,12 @@ export function createQuotation(input: {
   url: string;
 }) {
   return postJson<CreateQuotationResponse>(input.url, input.payload, input.timeoutMs);
+}
+
+export function createContact(input: {
+  payload: CreateContactPayload;
+  timeoutMs: number;
+  url: string;
+}) {
+  return postJson<CreateContactResponse>(input.url, input.payload, input.timeoutMs);
 }

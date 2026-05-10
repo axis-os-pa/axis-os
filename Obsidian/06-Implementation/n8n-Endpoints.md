@@ -140,7 +140,7 @@ Estado MVP actual:
 
 - Wizard Discord probado correctamente.
 - Lookup funcionando.
-- Create quotation ya conectado a Postgres local.
+- Create quotation ya conectado a Supabase local como SOT oficial.
 - Workflow exportado: `workflows/n8n/05_axis_create_quotation_sot.json`.
 - Prueba directa confirmada: respuesta `Q-000001` con insercion real en `quotations`, `quotation_items` y `event_bus`.
 

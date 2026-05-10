@@ -10,7 +10,7 @@ Plan para convertir el webhook `N8N_CREATE_QUOTATION_WEBHOOK_URL` de respuesta m
 - Create quotation mock funcionando via `POST /webhook/discord/create-quotation`.
 - El webhook create-quotation recibe el payload final del wizard y hoy puede responder `Q-MOCK-0001`.
 - Primera migracion SQL real creada en `sql/001_initial_quotations.sql`.
-- Workflow n8n create-quotation conectado a Postgres local y exportado en `workflows/n8n/05_axis_create_quotation_sot.json`.
+- Workflow n8n create-quotation conectado a Supabase local y exportado en `workflows/n8n/05_axis_create_quotation_sot.json`.
 - Prueba directa del webhook creo `Q-000001` en `quotations`, inserto item en `quotation_items` y registro evento `quotation.created`.
 
 ## Payload real recibido por n8n
@@ -97,14 +97,14 @@ POST /webhook/discord/create-quotation
 
 Credencial local requerida en n8n:
 
-- Nombre: `AXIS Local Postgres`
+- Nombre: `AXIS Local Supabase Postgres`
 - Tipo: `Postgres`
-- Host desde el contenedor n8n: `axis-postgres`
-- Database: `axis_os`
-- User: `axis`
+- Host desde el contenedor n8n: `supabase_db_axis-os`
+- Database: `postgres`
+- User: `postgres`
 - SSL: disabled
 
-Nota: `axis-postgres` funciona porque el compose local de Postgres se conecta a la red Docker externa `axis-os_default`, la misma red del contenedor `axis-n8n`.
+Nota: `axis-n8n` debe estar conectado a `supabase_network_axis-os` para resolver `supabase_db_axis-os`. Desde Windows, la misma DB se consulta por `127.0.0.1:54322`.
 
 ## Inserciones sugeridas
 

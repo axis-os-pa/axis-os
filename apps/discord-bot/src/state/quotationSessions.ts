@@ -43,6 +43,7 @@ export function createQuotationSession(input: {
   username: string;
 }) {
   pruneExpiredSessions();
+  deleteQuotationSessionsForUser(input.userId);
 
   const session: QuotationSession = {
     channelId: input.channelId,
@@ -68,6 +69,21 @@ export function getQuotationSession(sessionId: string) {
 
 export function deleteQuotationSession(sessionId: string) {
   sessions.delete(sessionId);
+}
+
+export function deleteQuotationSessionsForUser(userId: string) {
+  for (const [sessionId, session] of sessions.entries()) {
+    if (session.userId === userId) {
+      sessions.delete(sessionId);
+    }
+  }
+
+  for (const [pendingId, pendingItem] of pendingItems.entries()) {
+    const session = sessions.get(pendingItem.sessionId);
+    if (!session || session.userId === userId) {
+      pendingItems.delete(pendingId);
+    }
+  }
 }
 
 export function addQuotationItem(sessionId: string, item: Omit<QuotationItem, "id">) {
